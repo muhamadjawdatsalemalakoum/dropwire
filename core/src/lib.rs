@@ -91,6 +91,9 @@ pub(crate) struct Inner {
     pub(crate) nearby_port: u16,
     /// Two-sided consent state for nearby transfers (see [`offer`]).
     pub(crate) consent: ConsentCtx,
+    /// Held while the files a cut short save left behind are removed. No
+    /// receive picks file names before that is done.
+    pub(crate) leftovers: Arc<Mutex<()>>,
     /// Offers this device sent that have no answer yet, by offer id.
     pub(crate) outgoing_offers: std::sync::Mutex<HashMap<String, offer::OutgoingOffer>>,
 }
@@ -172,6 +175,16 @@ impl Core {
         catalog.mark_stale_interrupted();
         store::reconcile_receive_tags(&store, catalog.records()).await;
 
+        // Files are saved to wherever the user chose, which may be a slow network
+        // drive, so this must not hold up the start.
+        let leftovers = Arc::new(Mutex::new(()));
+        let clearing = leftovers.clone().lock_owned().await;
+        let notes = config.data_dir.join(export::NOTES_DIR);
+        tokio::task::spawn_blocking(move || {
+            export::clear_unfinished(&notes);
+            drop(clearing);
+        });
+
         let inner = Arc::new(Inner {
             store,
             router,
@@ -186,6 +199,7 @@ impl Core {
             nearby: Mutex::new(nearby),
             nearby_port,
             consent,
+            leftovers,
             outgoing_offers: std::sync::Mutex::new(HashMap::new()),
         });
         let core = Core { inner };

@@ -783,11 +783,24 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
         })
         .collect();
     let attempted = wanted_files.len();
-    let plan = {
+    // What a save cut short left behind (see `Core::start`) is cleared first,
+    // or its empty file would count as a name that is taken.
+    tokio::select! {
+        biased;
+        _ = token.cancelled() => return finish_stopped(run).await,
+        _ = core.inner.leftovers.lock() => {}
+    }
+    let transfer = id.to_string();
+    let (mut note, plan) = {
         let dest = dest.clone();
-        tokio::task::spawn_blocking(move || export::plan(&dest, wanted_files))
-            .await
-            .context("plan file names")?
+        let transfer = transfer.clone();
+        let notes = core.inner.config.data_dir.join(export::NOTES_DIR);
+        tokio::task::spawn_blocking(move || {
+            let note = export::SaveNote::start(&notes, &transfer);
+            (note, export::plan(&dest, wanted_files))
+        })
+        .await
+        .context("plan file names")?
     };
 
     // One file that cannot be written (a permission problem, a full disk, a path
@@ -795,13 +808,14 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
     // save what can be saved, then report exactly what could not.
     let mut failed = plan.failed;
     let mut renamed = plan.renamed;
-    let transfer = id.to_string();
+    let mut stopped = false;
     for file in plan.files.iter().filter(|f| !f.present) {
         if token.is_cancelled() {
-            return finish_stopped(run).await;
+            stopped = true;
+            break;
         }
         let verify = held.contains(&file.hash);
-        match export::save(store, &dest, file, &transfer, token, verify).await {
+        match export::save(store, &dest, file, &transfer, &mut note, token, verify).await {
             Ok(export::Saved::Written { renamed: late }) => {
                 if let Some(late) = late {
                     if renamed.len() < export::MAX_RENAMED_REPORTED {
@@ -809,9 +823,16 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
                     }
                 }
             }
-            Ok(export::Saved::Cancelled) => return finish_stopped(run).await,
+            Ok(export::Saved::Cancelled) => {
+                stopped = true;
+                break;
+            }
             Err(why) => failed.push((file.name.clone(), why)),
         }
+    }
+    note.finish();
+    if stopped {
+        return finish_stopped(run).await;
     }
     if !failed.is_empty() {
         return Err(anyhow!(export::describe_failures(&failed, attempted)));

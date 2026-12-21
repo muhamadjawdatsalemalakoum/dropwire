@@ -11,12 +11,13 @@
 //! Saving never replaces anything already on disk: see [`plan`] and [`save`].
 
 use std::collections::{HashMap, HashSet};
-use std::io;
+use std::io::{self, Seek, Write};
 use std::path::{Component, Path, PathBuf};
 
 use iroh_blobs::api::blobs::{ExportMode, ExportOptions};
 use iroh_blobs::store::fs::FsStore;
 use iroh_blobs::Hash;
+use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::progress::RenamedFile;
@@ -557,6 +558,130 @@ fn same_content(path: &Path, hash: &Hash) -> bool {
     hasher.finalize().as_bytes() == hash.as_bytes()
 }
 
+/// Name of the folder, in the app's data folder, that holds each running
+/// receive's [`SaveNote`].
+pub(crate) const NOTES_DIR: &str = "saving";
+
+/// What a save has on disk that is not a finished file.
+#[derive(Serialize, Deserialize)]
+struct Unfinished {
+    /// The hidden file the content is copied into.
+    temp: PathBuf,
+    /// The empty file that reserves the final name.
+    target: PathBuf,
+    /// The folder the receive saves into.
+    dest: PathBuf,
+}
+
+/// A note, kept in the app's data folder, of the file a receive is saving.
+///
+/// If the app goes away in the middle of a save (a crash, a power cut, the
+/// system shutting down), an empty file is left under the real name, with a
+/// hidden and possibly huge one beside it. The empty one looks like a received
+/// file, and on Resume it takes the name, so a whole folder was saved a second
+/// time as "Photos (1)". The next start reads the note and removes both (see
+/// [`clear_unfinished`]).
+///
+/// One open file per receive, rewritten in place, so that a transfer of many
+/// small files does not pay for creating another one each time. Best effort: a
+/// note that cannot be written never stops a save.
+pub(crate) struct SaveNote {
+    path: PathBuf,
+    file: Option<std::fs::File>,
+}
+
+impl SaveNote {
+    /// Start the note of receive `transfer`. One it left earlier is acted on
+    /// first: its folder may not have been there when the app started.
+    pub(crate) fn start(notes: &Path, transfer: &str) -> Self {
+        let path = notes.join(transfer);
+        clear_noted(&path);
+        let file = std::fs::create_dir_all(notes)
+            .and_then(|()| std::fs::File::create(&path))
+            .inspect_err(|e| tracing::warn!("could not create {}: {e}", path.display()))
+            .ok();
+        Self { path, file }
+    }
+
+    /// The save about to begin. Written as one line, so what is left of a
+    /// longer one before it is never read.
+    fn set(&mut self, temp: &Path, target: &Path, dest: &Path) {
+        let what = Unfinished {
+            temp: temp.to_path_buf(),
+            target: target.to_path_buf(),
+            dest: dest.to_path_buf(),
+        };
+        let (Some(file), Ok(mut line)) = (&mut self.file, serde_json::to_vec(&what)) else {
+            return;
+        };
+        line.push(b'\n');
+        let _ = file.rewind().and_then(|()| file.write_all(&line));
+    }
+
+    /// Nothing unfinished is on disk now.
+    fn clear(&mut self) {
+        if let Some(file) = &self.file {
+            let _ = file.set_len(0);
+        }
+    }
+
+    /// The receive is over: the note goes too.
+    pub(crate) fn finish(self) {
+        drop(self.file);
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// Remove what saves cut short by the app going away left behind, for every
+/// note in `notes`.
+pub(crate) fn clear_unfinished(notes: &Path) {
+    let Ok(entries) = std::fs::read_dir(notes) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        clear_noted(&entry.path());
+    }
+}
+
+/// Act on one [`SaveNote`], and remove it. The reservation only goes while it
+/// is empty: one that holds anything is a file that was saved after all.
+fn clear_noted(note: &Path) {
+    let Ok(bytes) = std::fs::read(note) else {
+        return;
+    };
+    let line = bytes.split(|&b| b == b'\n').next().unwrap_or_default();
+    if let Ok(Unfinished { temp, target, dest }) = serde_json::from_slice(line) {
+        // The drive may be unplugged. Keep the note for when it is back.
+        if !temp.parent().is_some_and(Path::is_dir) {
+            return;
+        }
+        let ours = temp
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.starts_with(".dropwire-") && n.ends_with(".part"));
+        if ours {
+            let _ = std::fs::remove_file(&temp);
+            if std::fs::symlink_metadata(&target).is_ok_and(|m| m.is_file() && m.len() == 0) {
+                let _ = std::fs::remove_file(&target);
+            }
+            remove_empty_folders(&target, &dest);
+        }
+    }
+    let _ = std::fs::remove_file(note);
+}
+
+/// Remove the folders between `dest` and a file that was not saved after all,
+/// as long as they are empty. Left in place, an empty "Photos" would push the
+/// next attempt to "Photos (1)".
+fn remove_empty_folders(target: &Path, dest: &Path) {
+    for folder in target.ancestors().skip(1) {
+        // Removing a folder that holds anything fails, which ends this.
+        if folder == dest || !folder.starts_with(dest) || std::fs::remove_dir(folder).is_err() {
+            return;
+        }
+    }
+}
+
 /// What happened to one planned file.
 pub(crate) enum Saved {
     /// Written under the planned name or, if that was taken at the last
@@ -573,7 +698,8 @@ pub(crate) enum Saved {
 /// predict, such as Unicode normalization on macOS). The content is then
 /// copied into a new hidden file in the same folder and renamed over the
 /// empty reservation, so a half-written file never appears under the real
-/// name. On failure or cancellation both are removed.
+/// name. On failure or cancellation both are removed; `note` lets the next
+/// start remove them if the app itself goes away first.
 ///
 /// `verify` re-hashes the written copy before it is renamed into place. The
 /// receive sets it for files the store already held before the download (this
@@ -584,6 +710,7 @@ pub(crate) async fn save(
     dest: &Path,
     file: &Planned,
     transfer: &str,
+    note: &mut SaveNote,
     token: &CancellationToken,
     verify: bool,
 ) -> Result<Saved, String> {
@@ -595,14 +722,22 @@ pub(crate) async fn save(
     std::fs::create_dir_all(&parent).map_err(|e| crate::fail::io_reason(&e).1)?;
 
     let leaf = file.segs.last().ok_or("the name is not safe to use")?;
+    let temp = parent.join(format!(".dropwire-{transfer}-{}.part", file.index));
     let mut renamed = None;
     let mut n = 0;
     loop {
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&target)
-        {
+        // Noted before it exists, but never while somebody else's file has the
+        // name: the note may only ever point at a file this save made.
+        let reserved = if std::fs::symlink_metadata(&target).is_ok() {
+            Err(io::ErrorKind::AlreadyExists.into())
+        } else {
+            note.set(&temp, &target, dest);
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&target)
+        };
+        match reserved {
             Ok(_) => break,
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists && n < MAX_SUFFIX => {
                 n += 1;
@@ -617,14 +752,17 @@ pub(crate) async fn save(
                     saved_as: segs.join("/"),
                 });
             }
-            Err(e) => return Err(crate::fail::io_reason(&e).1),
+            Err(e) => {
+                note.clear();
+                return Err(crate::fail::io_reason(&e).1);
+            }
         }
     }
 
-    let temp = parent.join(format!(".dropwire-{transfer}-{}.part", file.index));
-    let cleanup = |temp: &Path, target: &Path| {
+    let mut cleanup = |temp: &Path, target: &Path| {
         let _ = std::fs::remove_file(temp);
         let _ = std::fs::remove_file(target);
+        note.clear();
     };
     let export = store
         .export_with_opts(ExportOptions {
@@ -637,11 +775,15 @@ pub(crate) async fn save(
         res = export => res.map_err(|e| crate::fail::reason_of(&e)),
         _ = token.cancelled() => {
             cleanup(&temp, &target);
+            remove_empty_folders(&target, dest);
             // The store stops copying at its next chunk once nobody listens;
             // sweep again shortly in case it created the file after our removal.
+            let dest = dest.to_path_buf();
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-                let _ = std::fs::remove_file(temp);
+                if std::fs::remove_file(&temp).is_ok() {
+                    remove_empty_folders(&temp, &dest);
+                }
             });
             return Ok(Saved::Cancelled);
         }
@@ -675,6 +817,7 @@ pub(crate) async fn save(
             }
         }
     }
+    note.clear();
     Ok(Saved::Written { renamed })
 }
 
@@ -1028,6 +1171,62 @@ mod tests {
         assert!(plan.files[0].present);
         assert!(!plan.files[1].present);
         assert!(plan.renamed.is_empty());
+    }
+
+    /// Leave on disk what a save has there half way, note included.
+    fn cut_short(notes: &Path, dest: &Path, folder: &str, content: &[u8]) -> (PathBuf, PathBuf) {
+        let dir = dest.join(folder);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (temp, target) = (dir.join(".dropwire-id-0.part"), dir.join("a.bin"));
+        let mut note = SaveNote::start(notes, "id");
+        // A longer one first: only the latest line may count.
+        let long = dest.join("x".repeat(200));
+        note.set(&long.join(".dropwire-id-9.part"), &long, dest);
+        note.set(&temp, &target, dest);
+        std::fs::write(&temp, b"half of it").unwrap();
+        std::fs::write(&target, content).unwrap();
+        (temp, target)
+    }
+
+    #[test]
+    fn a_save_cut_short_leaves_nothing_after_the_next_start() {
+        let work = tempfile::tempdir().unwrap();
+        let (notes, dest) = (work.path().join(NOTES_DIR), work.path().join("inbox"));
+        std::fs::create_dir_all(dest.join("kept")).unwrap();
+        cut_short(&notes, &dest, "pics/deep", b"");
+        clear_unfinished(&notes);
+        let left: Vec<_> = std::fs::read_dir(&dest)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(left, ["kept"], "only what was not ours is left");
+        assert_eq!(std::fs::read_dir(&notes).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_file_with_content_is_never_taken_for_a_reservation() {
+        let work = tempfile::tempdir().unwrap();
+        let (notes, dest) = (work.path().join(NOTES_DIR), work.path().join("inbox"));
+        let (temp, target) = cut_short(&notes, &dest, "pics", b"content");
+        clear_unfinished(&notes);
+        assert!(!temp.exists());
+        assert_eq!(std::fs::read(&target).unwrap(), b"content");
+    }
+
+    #[test]
+    fn an_unplugged_drive_is_cleaned_up_when_it_is_back() {
+        let work = tempfile::tempdir().unwrap();
+        let (notes, dest) = (work.path().join(NOTES_DIR), work.path().join("usb"));
+        let (temp, target) = cut_short(&notes, &dest, "pics", b"");
+        let away = work.path().join("away");
+        std::fs::rename(&dest, &away).unwrap();
+        clear_unfinished(&notes);
+        std::fs::rename(&away, &dest).unwrap();
+        assert!(temp.exists() && target.exists());
+        // The receive is resumed before the app is started again.
+        SaveNote::start(&notes, "id").finish();
+        assert!(!temp.exists() && !target.exists());
+        assert_eq!(std::fs::read_dir(&notes).unwrap().count(), 0);
     }
 
     #[test]
