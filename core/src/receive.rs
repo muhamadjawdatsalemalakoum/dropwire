@@ -295,16 +295,22 @@ impl Core {
                 control,
                 started: Instant::now(),
             };
-            if let Err(e) = receive_until_settled(&run).await {
-                tracing::warn!("receive {id} failed: {e:#}");
-                let (code, message) = fail::describe(&e);
-                // A dropped connection has already marked the record
-                // Interrupted (resumable); anything else still running failed.
-                core.inner.catalog.lock().await.fail_if_active(id);
-                let _ = tx.send(Progress::Error { id, code, message }).await;
-            }
+            let ended = match receive_until_settled(&run).await {
+                Ok(ended) => ended,
+                Err(e) => {
+                    tracing::warn!("receive {id} failed: {e:#}");
+                    let (code, message) = fail::describe(&e);
+                    // A dropped connection has already marked the record
+                    // Interrupted (resumable); anything else still running failed.
+                    core.inner.catalog.lock().await.fail_if_active(id);
+                    Progress::Error { id, code, message }
+                }
+            };
+            // Before the news is out: whoever hears it may resume right away,
+            // and must not be told that this is still running.
             core.inner.receives.lock().await.remove(&id);
             core.inner.active.lock().await.remove(&id);
+            let _ = tx.send(ended).await;
         });
 
         Ok((id, ReceiverStream::new(rx)))
@@ -433,14 +439,17 @@ struct Run {
 /// and trying for half an hour would only hide that. While it retries, the
 /// record stays Active, so clearing history leaves it alone and a crash turns it
 /// into an Interrupted one, as for any running receive.
-async fn receive_until_settled(run: &Run) -> anyhow::Result<()> {
+///
+/// Returns the event the receive ends with, for the caller to report.
+async fn receive_until_settled(run: &Run) -> anyhow::Result<Progress> {
     let window = run.core.inner.config.reconnect_for;
     let mut attempt: u32 = 0;
     let mut last_moved = Instant::now();
     loop {
         run.control.moved.store(false, Ordering::Relaxed);
-        let Err(e) = run_receive(run).await else {
-            return Ok(());
+        let e = match run_receive(run).await {
+            Ok(ended) => return Ok(ended),
+            Err(e) => e,
         };
         if run.control.moved.load(Ordering::Relaxed) {
             attempt = 0;
@@ -497,7 +506,7 @@ async fn receive_until_settled(run: &Run) -> anyhow::Result<()> {
         hurry.as_mut().enable();
         let _ = say(wait).await;
         tokio::select! {
-            _ = run.token.cancelled() => return finish_stopped(run).await,
+            _ = run.token.cancelled() => return Ok(finish_stopped(run).await),
             _ = hurry => {}
             _ = tokio::time::sleep(wait) => {}
         }
@@ -517,7 +526,7 @@ async fn interrupted(run: &Run) {
 }
 
 /// One connection's worth of a receive: connect, fetch what is missing, save.
-async fn run_receive(run: &Run) -> anyhow::Result<()> {
+async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
     let Run {
         core,
         id,
@@ -540,7 +549,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
     );
     let conn = tokio::select! {
         biased;
-        _ = token.cancelled() => return finish_stopped(run).await,
+        _ = token.cancelled() => return Ok(finish_stopped(run).await),
         r = connecting => match r {
             Ok(Ok(c)) => c,
             Ok(Err(e)) => return Err(CoreError::Unreachable(format!("{e:#}")).into()),
@@ -574,7 +583,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
     // Oversized manifests are refused here, before anything is fetched.
     let (hash_seq, sizes) = tokio::select! {
         biased;
-        _ = token.cancelled() => return finish_stopped(run).await,
+        _ = token.cancelled() => return Ok(finish_stopped(run).await),
         r = fetch_sizes(&conn, &hash) => r?,
     };
     // The chosen files as a lookup table (one flag per file), so the export
@@ -722,7 +731,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
             .await;
         loop {
             tokio::select! {
-                _ = token.cancelled() => return finish_stopped(run).await,
+                _ = token.cancelled() => return Ok(finish_stopped(run).await),
                 item = stream.next() => match item {
                     Some(GetProgressItem::Progress(read)) => {
                         reached = shown(read);
@@ -786,7 +795,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
     // or its empty file would count as a name that is taken.
     tokio::select! {
         biased;
-        _ = token.cancelled() => return finish_stopped(run).await,
+        _ = token.cancelled() => return Ok(finish_stopped(run).await),
         _ = core.inner.leftovers.lock() => {}
     }
     let transfer = id.to_string();
@@ -831,7 +840,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
     }
     note.finish();
     if stopped {
-        return finish_stopped(run).await;
+        return Ok(finish_stopped(run).await);
     }
     if !failed.is_empty() {
         return Err(anyhow!(export::describe_failures(&failed, attempted)));
@@ -850,8 +859,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
     for finished in released {
         store::release_receive(store, finished).await;
     }
-    let _ = tx.send(Progress::Done { id, stats }).await;
-    Ok(())
+    Ok(Progress::Done { id, stats })
 }
 
 /// What history calls a receive: the file's name when there is one file, the
@@ -947,7 +955,7 @@ async fn download_failed(
 /// End a receive the user stopped. A pause keeps what it downloaded, for
 /// [`Core::resume`]. A cancel lets it go: that should free the space, and a new
 /// receive of the same code starts over.
-async fn finish_stopped(run: &Run) -> anyhow::Result<()> {
+async fn finish_stopped(run: &Run) -> Progress {
     let (core, id) = (&run.core, run.id);
     let was = core.inner.catalog.lock().await.get(id).map(|rec| rec.status);
     // Not active: this run never reached the sender. One resumed from history
@@ -972,13 +980,11 @@ async fn finish_stopped(run: &Run) -> anyhow::Result<()> {
             store::release_receive(&core.inner.store, id).await;
         }
     }
-    let said = if paused {
+    if paused {
         Progress::Paused { id }
     } else {
         Progress::Cancelled { id }
-    };
-    let _ = run.tx.send(said).await;
-    Ok(())
+    }
 }
 
 /// The files of this transfer (the chosen ones, for a selective download) that
