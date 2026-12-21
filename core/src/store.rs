@@ -80,11 +80,85 @@ pub async fn open(blobs_dir: &Path) -> Result<FsStore> {
         interval: gc_interval(),
         add_protected: None,
     });
-    ensure_db_usable(&blobs_dir.join("blobs.db"))?;
-    let store = FsStore::load_with_opts(blobs_dir.join("blobs.db"), options)
+    let db = blobs_dir.join("blobs.db");
+    ensure_db_usable(&db)?;
+    let probed = {
+        let db = db.clone();
+        tokio::task::spawn_blocking(move || open_and_close(&db)).await
+    };
+    match probed {
+        Ok(Ok(())) => {}
+        // The disk, not the database: nothing is lost, so touch nothing.
+        Ok(Err(e)) if !is_damage(&e) => {
+            let reason = match &e {
+                redb::Error::Io(io) => crate::fail::io_reason(io).1,
+                other => other.to_string(),
+            };
+            return Err(anyhow::Error::new(e)
+                .context(format!(
+                    "the storage in {} could not be opened: {reason}",
+                    blobs_dir.display()
+                ))
+                .into());
+        }
+        // Damaged. (An assertion inside the database counts too: that is how a
+        // file cut short by a power loss shows up.)
+        damaged => {
+            tracing::warn!(
+                "the blob store in {} is damaged ({damaged:?}); starting a new one",
+                blobs_dir.display()
+            );
+            start_over(blobs_dir)?;
+        }
+    }
+    // Checked above, so this takes a moment. Should it hang all the same (see
+    // `ensure_db_usable`), an error the app can show beats a window that never
+    // opens.
+    let store = tokio::time::timeout(LOAD_TIMEOUT, FsStore::load_with_opts(db, options))
         .await
+        .map_err(|_| anyhow::anyhow!("the storage in {} did not open", blobs_dir.display()))?
         .context("open blob store")?;
     Ok(store)
+}
+
+/// How long the store gets to load before that is reported as a failure.
+const LOAD_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Open the store's database the way iroh-blobs will, write to it, and close
+/// it again. Any error here would leave `FsStore::load` hanging for good (see
+/// [`ensure_db_usable`]). Opening also finishes the repair an unclean exit
+/// asks for, so the real load finds a database in order.
+fn open_and_close(db: &Path) -> std::result::Result<(), redb::Error> {
+    let db = redb::Database::create(db)?;
+    db.begin_write()?.commit()?;
+    Ok(())
+}
+
+/// Whether the database itself is unusable, rather than the disk it is on.
+fn is_damage(e: &redb::Error) -> bool {
+    match e {
+        redb::Error::Io(io) => matches!(
+            io.kind(),
+            std::io::ErrorKind::InvalidData | std::io::ErrorKind::UnexpectedEof
+        ),
+        redb::Error::Corrupted(_)
+        | redb::Error::UpgradeRequired(_)
+        | redb::Error::RepairAborted => true,
+        _ => false,
+    }
+}
+
+/// Empty the store's folder. Only reached when its database cannot be read,
+/// which leaves everything else in there unusable as well. Nothing of the
+/// user's is lost: received files were copied out to where they belong, and
+/// sent ones were only ever referenced. An unfinished receive starts over.
+fn start_over(blobs_dir: &Path) -> Result<()> {
+    for sub in ["data", "temp"] {
+        let _ = std::fs::remove_dir_all(blobs_dir.join(sub));
+    }
+    // Last, so that a crash half way through is found and finished next time.
+    std::fs::remove_file(blobs_dir.join("blobs.db")).context("remove the damaged blob store")?;
+    Ok(())
 }
 
 /// Tags that hold a receive's data are named after the transfer.

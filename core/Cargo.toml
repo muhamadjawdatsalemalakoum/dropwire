@@ -44,6 +44,10 @@ url.workspace = true
 # re-checks a file this device already held before it is reported as received
 # (see export.rs). Same version iroh-blobs hashes with; already in the tree.
 blake3 = "1.8"
+# Checks the blob store's database before iroh-blobs opens it: a damaged one
+# makes iroh-blobs hang instead of failing (see store.rs). Must be the version
+# iroh-blobs itself uses; already in the tree.
+redb = "4.1"
 # Nearby-device discovery (mDNS/DNS-SD). Runtime-threaded (no async runtime
 # coupling), pure Rust, works on Windows/macOS/Linux.
 mdns-sd = "0.21"

@@ -3260,6 +3260,7 @@ dependencies = [
  "iroh-mainline-address-lookup",
  "mdns-sd",
  "n0-future",
+ "redb",
  "rustix",
  "serde",
  "serde_json",
