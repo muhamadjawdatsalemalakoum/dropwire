@@ -899,7 +899,7 @@ fn report_start_failure(app: &AppHandle, err: &CoreError) {
 
 /// Swap the tray icon for the given state name. The tray is the only surface
 /// that is always visible, so it reports what the app is doing: dim at rest,
-/// lime while transferring, green on completion, amber when a decision is due.
+/// blue while transferring, green on completion, amber when a decision is due.
 fn set_tray_icon(app: &AppHandle, state_name: &str) {
     let (code, bytes): (u8, &[u8]) = match state_name {
         "active" => (1, include_bytes!("../icons/tray-active.png")),

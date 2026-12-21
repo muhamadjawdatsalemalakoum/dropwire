@@ -1,4 +1,4 @@
-/* Dropwire desktop app — Design v2 ("behaves like hardware, not a web page").
+/* Dropwire desktop app
  *
  * Talks to the shell only through the commands registered in
  * src-tauri/src/lib.rs (start_send takes a list of paths; nearby_offer names
@@ -41,15 +41,24 @@ if (appWindow) {
 }
 
 /* ============================== navigation ===============================
-   One canvas, three segments. The active pill is the plate; the icon carries
-   the lime. No rail, no sliding indicator to measure.
+   Keep the header legible when the landscape gives way to live transfers.
    ------------------------------------------------------------------------ */
 let curPanel = 'send';
+function syncHeader() {
+  const setup = !$('#onboarding').classList.contains('hidden');
+  const onBlue = setup ? !$('#onboard-1').hidden
+    : curPanel === 'send' && !$('#panel-send').classList.contains('panel-send-live');
+  $('.titlebar').classList.toggle('on-blue', onBlue);
+  $('.nav').hidden = $('.utilities').hidden = setup;
+}
 function showPanel(name) {
   if (name === curPanel) return;
   curPanel = name;
+  syncHeader();
+  $('#page-title').textContent = name[0].toUpperCase() + name.slice(1);
   $$('.seg-btn[data-panel]').forEach((b) => {
     const on = b.dataset.panel === name;
+    b.tabIndex = on ? 0 : -1;
     b.classList.toggle('is-active', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
@@ -58,15 +67,39 @@ function showPanel(name) {
     p.classList.toggle('is-active', on);
     p.hidden = !on;
   });
-  if (name === 'activity') loadHistory();
+  if (name === 'activity') { renderActivityLive(); loadHistory(); }
+  else {
+    // Release any paged history, including the source paths captured by row actions.
+    historyRequest++;
+    $('#history-list').replaceChildren();
+    $('#more-history').onclick = null;
+    $('#act-earlier-section').hidden = true;
+  }
 }
 $$('.seg-btn[data-panel]').forEach((b) => b.addEventListener('click', () => showPanel(b.dataset.panel)));
 $$('[data-goto]').forEach((b) => b.addEventListener('click', () => showPanel(b.dataset.goto)));
 
+$('.nav').addEventListener('keydown', (e) => {
+  const tabs = $$('.nav [role=tab]');
+  const i = tabs.indexOf(e.target);
+  const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length,
+    ArrowDown: (i + 1) % tabs.length, ArrowUp: (i + tabs.length - 1) % tabs.length,
+    Home: 0, End: tabs.length - 1 }[e.key];
+  if (i < 0 || next == null) return;
+  e.preventDefault();
+  tabs[next].click();
+  tabs[next].focus();
+});
+
 /* ================================ theme ================================== */
+const lightScheme = matchMedia('(prefers-color-scheme: light)');
+let themeMode;
+lightScheme.addEventListener?.('change', () => { if (themeMode === 'auto') applyTheme('auto'); });
 function applyTheme(mode) {
-  if (mode === 'auto') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', mode);
+  themeMode = mode;
+  const resolved = mode === 'auto' ? (lightScheme.matches ? 'light' : 'dark') : mode;
+  document.documentElement.setAttribute('data-theme', resolved);
+  if (TAURI?.event?.emit) TAURI.event.emit('ui-theme', mode).catch(() => {});
   $$('#theme-toggle .seg-btn').forEach((b) => {
     const on = b.dataset.themeSet === mode;
     b.classList.toggle('is-active', on);
@@ -75,8 +108,16 @@ function applyTheme(mode) {
 }
 (function initTheme() {
   applyTheme(localStorage.getItem('dropwire-theme') || 'auto');
+  $('#quick-theme').addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    $('[data-theme-set="' + next + '"]').click();
+  });
   $$('#theme-toggle .seg-btn').forEach((b) => b.addEventListener('click', () => {
-    const m = b.dataset.themeSet; localStorage.setItem('dropwire-theme', m); applyTheme(m); setPref('theme', m);
+    const m = b.dataset.themeSet;
+    if (!HAS_TAURI) { applyTheme(m); return; }
+    setPref('theme', m).then((ok) => {
+      if (ok) { localStorage.setItem('dropwire-theme', m); applyTheme(m); }
+    });
   }));
 })();
 
@@ -94,8 +135,13 @@ async function loadPrefs() {
   return PREFS;
 }
 async function setPref(key, value) {
-  try { PREFS = await invoke('set_pref', { key, value }); } catch (e) { console.warn(e); }
-  return PREFS;
+  try {
+    PREFS = await invoke('set_pref', { key, value });
+    return true;
+  } catch (e) {
+    toast({ title: 'Could not save setting', sub: String(e), kind: 'error' });
+    return false;
+  }
 }
 const isTrusted = (eid) => !!eid && PREFS.trusted.some((t) => t.endpointId === eid);
 /* A device is remembered after a transfer completes. Trust grants nothing on
@@ -124,6 +170,7 @@ function closeSettings() {
   endRename();
   $('#sheet-settings').classList.add('hidden');
   if (settingsLastFocus && settingsLastFocus.focus) settingsLastFocus.focus();
+  showNextOffer();
 }
 function renderTrusted() {
   const list = $('#trusted-list');
@@ -133,13 +180,6 @@ function renderTrusted() {
   $('#trusted-intro').textContent = items.length
     ? `${items.length} remembered. Trust never grants access on its own: they still confirm on their side, and you still see the file list before anything is saved.`
     : 'No devices remembered yet. A device is remembered after a transfer with it completes.';
-  if (!items.length) {
-    const p = document.createElement('p');
-    p.className = 'trusted-empty';
-    p.textContent = 'Nothing here yet.';
-    list.appendChild(p);
-    return;
-  }
   items.forEach((t) => {
     const row = document.getElementById('tpl-trusted').content.firstElementChild.cloneNode(true);
     const n = row.querySelector('.js-name'); n.textContent = t.name || 'Device'; n.title = t.name || '';
@@ -223,9 +263,14 @@ $('#rename-device').addEventListener('click', () => {
 });
 $('#open-settings').addEventListener('click', openSettings);
 $('#settings-close').addEventListener('click', closeSettings);
+$('#settings-about').addEventListener('click', () => {
+  showPanel('about');
+  settingsLastFocus = $('#tab-about');
+  closeSettings();
+});
 $('#sheet-settings').addEventListener('click', (e) => { if (e.target.id === 'sheet-settings') closeSettings(); });
 document.addEventListener('keydown', (e) => {
-  if (e.key === ',' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); openSettings(); }
+  if (!anyModalOpen() && e.key === ',' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); openSettings(); }
 });
 
 /* ====================== notifications and toasts ========================
@@ -267,7 +312,9 @@ function toast({ title, sub, kind, action }) {
   }
   const close = () => { if (el.isConnected) el.remove(); };
   el.querySelector('.js-close').addEventListener('click', close);
-  $('#toasts').appendChild(el);
+  const stack = $('#toasts');
+  stack.appendChild(el);
+  while (stack.childElementCount > 3) stack.firstElementChild.remove();
   // A toast with an action waits longer: it is asking for something.
   setTimeout(close, action ? 12000 : 6000);
 }
@@ -280,7 +327,9 @@ function revealFolder(path) {
 }
 /** One of the three allowed events. `action` stays reachable via the toast. */
 async function notify({ title, sub, kind, action, always }) {
-  toast({ title, sub, kind, action });
+  // A visible offer already has its own dialog. A second prompt can cover
+  // the accept button, especially at the minimum window height.
+  if (kind !== 'warn') toast({ title, sub, kind, action });
   if (!notifApi || !notifAllowed) return;
   if (!always && !(await windowIsAway())) return;
   try { notifApi.sendNotification({ title, body: sub || '' }); } catch (_) {}
@@ -329,6 +378,8 @@ function setBar(fill, svg, pctEl, done, total) {
 // The route pill never hides a relay: it states the trade-off in words.
 function setRoute(el, route) {
   if (!el || !route) return;
+  if (el.dataset.route === route) return;
+  el.dataset.route = route;
   const label = route === 'direct' ? 'direct'
     : route === 'relayed' ? 'relayed · a bit slower'
     : route === 'resuming' ? 'resuming' : 'connected';
@@ -338,11 +389,12 @@ function setRoute(el, route) {
   el.setAttribute('aria-label', 'Connection: ' + label);
 }
 function removeCard(card) {
-  if (!card) return;
+  if (!card || card.dataset.removing) return;
+  card.dataset.removing = 'true';
   const done = () => { card.remove(); syncLiveState(); };
   if (canAnim) {
     const a = card.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: 200, easing: EASE_OUT });
-    a.onfinish = done;
+    a.onfinish = a.oncancel = done;
   } else done();
 }
 function makeCard(tplId, listId) {
@@ -355,6 +407,7 @@ function makeCard(tplId, listId) {
 function syncLiveState() {
   $('#panel-send').classList.toggle('panel-send-live', $('#send-list').children.length > 0);
   $('#panel-receive').classList.toggle('panel-recv-live', $('#recv-list').children.length > 0);
+  syncHeader();
 }
 
 /* ========================= live transfer registry =======================
@@ -371,7 +424,12 @@ function liveSet(id, patch) {
   if (!prev || (patch.state && patch.state !== prev.state)) renderActivityLive();
   else scheduleLiveRender();
 }
-function liveDrop(id) { if (id && live.delete(id)) renderActivityLive(); }
+function liveDrop(id) {
+  if (!id || !live.delete(id)) return;
+  if (drawerCtx?.id === id) closeDrawer();
+  renderActivityLive();
+  if (curPanel === 'activity') loadHistory();
+}
 let liveRenderTimer = null;
 function scheduleLiveRender() {
   if (liveRenderTimer) return;
@@ -382,7 +440,9 @@ function scheduleLiveRender() {
 function broadcastLive() {
   const items = [...live.values()];
   if (HAS_TAURI && TAURI.event && TAURI.event.emit) {
-    TAURI.event.emit('live-transfers', items).catch(() => {});
+    // No tickets, paths or peer details are needed in the tray.
+    TAURI.event.emit('live-transfers', items.map(({ dir, name, meta, pct, state }) =>
+      ({ dir, name, meta, pct, state }))).catch(() => {});
   }
   if (!trayHeld) setTrayState(items.some((t) => t.state === 'transferring') ? 'active' : 'idle');
 }
@@ -402,6 +462,74 @@ function trayFlash(stateName) {
     trayHeld = false; trayHoldTimer = null;
     setTrayState([...live.values()].some((t) => t.state === 'transferring') ? 'active' : 'idle');
   }, 4000);
+}
+
+async function copyText(value, button, label) {
+  try {
+    await navigator.clipboard.writeText(value);
+    button.textContent = 'Copied ✓';
+    setTimeout(() => { button.textContent = label; }, 1400);
+  } catch (_) {
+    toast({ title: 'Could not copy', sub: 'Select the text and copy it manually.', kind: 'error' });
+  }
+}
+
+// The progress channel can fire before the command promise resolves. Register
+// once from whichever arrives first. A late reply must never resurrect a card.
+async function trackTransfer(card, els, initial, start, onProgress) {
+  let id = null, finished = false, cancelPending = false, serving = false;
+  const register = (value) => {
+    if (!value || id || finished) return;
+    id = value;
+    card.dataset.id = id;
+    liveSet(id, { ...initial, startedAt: new Date().toLocaleString() });
+  };
+  const cancel = async () => {
+    if (finished && !serving) { removeCard(card); return; }
+    els.cancel.disabled = true;
+    if (!id) { cancelPending = true; return; }
+    cancelPending = false;
+    try {
+      const stopSharing = serving;
+      await invoke('cancel_transfer', { id });
+      // A delivered send keeps serving the same receiver until dismissed.
+      if (stopSharing) { serving = false; removeCard(card); }
+    } catch (e) {
+      if (finished && !serving) return;
+      els.cancel.disabled = false;
+      toast({ title: 'Could not cancel transfer', sub: String(e), kind: 'error' });
+    }
+  };
+  els.cancel.addEventListener('click', cancel);
+  const channel = makeChannel();
+  channel.onmessage = (m) => {
+    if (finished) {
+      if (serving && (m.kind === 'cancelled' || m.kind === 'error')) {
+        serving = false;
+        els.cancel.textContent = 'Dismiss';
+        els.status.textContent = 'Delivered. Sharing has stopped.';
+      }
+      return;
+    }
+    register(m.id);
+    serving = initial.dir === 'send' && m.kind === 'done';
+    finished = ['done', 'cancelled', 'error'].includes(m.kind);
+    if (finished) {
+      els.cancel.disabled = false;
+      els.cancel.textContent = 'Dismiss';
+      card.classList.add('finished');
+    }
+    onProgress(m, id);
+  };
+  try {
+    register(await start(channel));
+    if (cancelPending && (!finished || serving)) await cancel();
+  } catch (e) {
+    finished = true;
+    liveDrop(id);
+    els.cancel.disabled = false;
+    throw e;
+  }
 }
 
 /* ================================= SEND ================================== */
@@ -425,44 +553,48 @@ async function startSend(input) {
     meta: card.querySelector('.js-meta'), ends: card.querySelector('.js-ends'),
   };
   els.code.textContent = '…'; els.status.textContent = 'Preparing…';
-  let id = null, ticket = '';
-  els.copy.addEventListener('click', () => {
-    if (ticket && navigator.clipboard) {
-      navigator.clipboard.writeText(ticket);
-      els.copy.textContent = 'Copied ✓';
-      setStatus('code copied to clipboard', 'up');
-      setTimeout(() => { els.copy.textContent = 'Copy code'; }, 1400);
-    }
-  });
+  els.meta.textContent = sendLabel(paths);
+  els.meta.title = els.meta.textContent;
+  els.copy.disabled = els.full.disabled = true;
+  els.copy.addEventListener('click', () => copyText(els.code.textContent, els.copy, 'Copy code'));
   els.full.addEventListener('click', () => {
     const open = els.code.classList.toggle('full');
     els.full.textContent = open ? 'Collapse' : 'Show full code';
   });
-  els.cancel.addEventListener('click', async () => {
-    if (id) await invoke('cancel_transfer', { id }).catch(() => {});
-    if (liveSend && liveSend.card === card) { liveSend = null; setOffering(false); }
-    liveDrop(id); removeCard(card);
-  });
   try {
-    const ch = makeChannel(); ch.onmessage = (m) => onSendMsg(m, els, card, () => id, (t) => { ticket = t; });
-    id = await invoke('start_send', { paths, onEvent: ch });
-    card.dataset.id = id;
-    liveSet(id, { dir: 'send', name: sendLabel(paths), state: 'connecting', startedAt: new Date().toLocaleString() });
+    await trackTransfer(card, els, { dir: 'send', name: els.meta.textContent },
+      (ch) => invoke('start_send', { paths, onEvent: ch }),
+      (m, id) => onSendMsg(m, els, card, id));
   } catch (e) {
+    card.classList.add('finished');
+    card.querySelector('.js-heading').textContent = 'Could not start';
+    els.svg.classList.remove('connecting');
+    els.dot.hidden = true;
     els.status.setAttribute('aria-live', 'assertive');
     els.status.textContent = (e && e.message) || (typeof e === 'string' && e) || 'Could not start the transfer. Try again.';
     els.cancel.textContent = 'Dismiss';
     console.warn(e);
   }
 }
-function onSendMsg(m, els, card, getId, setTicket) {
-  const id = getId();
+function onSendMsg(m, els, card, id) {
+  if (card.classList.contains('finished')) {
+    card.querySelector('.js-heading').textContent = m.kind === 'done' ? 'Sent' : 'Send stopped';
+    els.dot.hidden = true;
+    if (m.kind === 'done') {
+      els.cancel.textContent = 'Stop sharing';
+      els.cancel.title = 'Stop serving this code and dismiss';
+    }
+    els.code.textContent = '';
+    els.route.hidden = true;
+    els.qr.replaceChildren();
+  }
   switch (m.kind) {
     case 'importing':
       els.status.textContent = `Preparing… ${fmtBytes(m.done)} / ${fmtBytes(m.total)}`;
       break;
     case 'ready':
-      setTicket(m.ticket);
+      card.querySelector('.js-heading').textContent = 'One-time code';
+      els.copy.disabled = els.full.disabled = false;
       els.code.textContent = m.ticket;
       els.len.textContent = m.ticket.length + ' chars';
       els.status.textContent = m.skipped
@@ -472,52 +604,53 @@ function onSendMsg(m, els, card, getId, setTicket) {
       liveSend = { card, els, ticket: m.ticket, id: m.id || id };
       liveSet(id, { state: 'ready', ticket: m.ticket });
       invoke('qr_svg', { text: m.ticket }).then((svg) => {
+        if (!live.has(id)) return;
         els.qr.innerHTML = svg;
+        els.qr.closest('.qr-block').hidden = false;
         els.qr.setAttribute('role', 'img');
         els.qr.setAttribute('aria-label', 'QR code — scan with the receiving device');
         if (canAnim) els.qr.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: EASE_OUT, delay: 80 });
-      }).catch(() => {});
+      }).catch(() => { els.qr.closest('.qr-block').hidden = true; });
       break;
     case 'peerJoined':
-      if (els.svg && !els.svg.dataset.lit) { els.svg.dataset.lit = '1'; els.svg.classList.remove('connecting'); igniteNode(els.svg, '.w-node.peer'); }
-      els.status.textContent = 'Receiver connected, sending…';
+      els.status.setAttribute('aria-live', 'polite');
+      if (els.svg) { els.svg.dataset.lit = '1'; els.svg.classList.remove('connecting'); igniteNode(els.svg, '.w-node.peer'); }
+      els.status.textContent = 'Receiver connected. Sending…';
       if (els.dot) els.dot.style.display = 'none';
       liveSet(id, { state: 'transferring' });
       break;
     case 'transferring': {
-      // Resuming is derived from a transferring event after an error.
-      if (els.svg && els.svg.classList.contains('failed')) {
-        els.svg.classList.remove('failed'); els.svg.classList.add('resuming');
-      }
       // Back from a receiver that left and came back to resume.
       if (els.svg && els.svg.classList.contains('connecting')) {
         els.svg.classList.remove('connecting'); els.svg.classList.add('live');
       }
       const p = setBar(els.fill, els.svg, els.pct, m.offset, m.total);
       setRoute(els.route, m.route);
-      els.status.textContent = `Sending… ${fmtBytes(m.offset)} / ${fmtBytes(m.total)}`;
-      els.ends.textContent = `${fmtBytes(m.offset)} of ${fmtBytes(m.total)}`;
-      liveSet(id, { pct: p, state: 'transferring', route: m.route, meta: `${fmtBytes(m.offset)} of ${fmtBytes(m.total)}` });
+      const meta = fmtBytes(m.offset) + ' of ' + fmtBytes(m.total);
+      if (els.status.textContent !== 'Sending…') els.status.textContent = 'Sending…';
+      els.ends.textContent = meta;
+      liveSet(id, { pct: p, state: 'transferring', route: m.route, meta });
       break;
     }
     case 'done':
       setBar(els.fill, els.svg, els.pct, 1, 1);
+      if (m.stats) els.ends.textContent = fmtBytes(m.stats.bytes) + ' sent';
       if (els.svg) doneSpark(els.svg);
-      els.status.textContent = 'Sent ✓';
-      els.cancel.textContent = 'Dismiss';
+      els.status.textContent = 'Delivered. The receiver can download again until you stop sharing.';
       if (els.dot) els.dot.style.display = 'none';
-      if (liveSend && liveSend.card === card) liveSend = null;
+      if (liveSend?.card === card) liveSend = null;
+      if (els.peer) rememberDevice(els.peer);
       const sentName = (live.get(id) || {}).name || 'transfer';
       liveDrop(id);
       trayFlash('done');
-      notify({ title: 'Sent ' + sentName, sub: els.meta.textContent || 'delivered' });
+      notify({ title: 'Sent ' + sentName, sub: els.ends.textContent || 'Delivered' });
       setStatus('transfer complete', 'up');
       break;
     case 'error':
       if (els.svg) { els.svg.classList.add('failed'); els.svg.classList.remove('connecting', 'live'); }
       els.status.setAttribute('aria-live', 'assertive');
       els.status.textContent = m.message ? `Could not send — ${m.message}` : 'Could not send.';
-      if (liveSend && liveSend.card === card) liveSend = null;
+      if (liveSend?.card === card) liveSend = null;
       liveDrop(id);
       // A failure needs a decision, so it is one of the three notifying events.
       trayFlash('attention');
@@ -534,6 +667,7 @@ function onSendMsg(m, els, card, getId, setTicket) {
       liveSet(id, { state: 'ready' });
       break;
     case 'declined':
+      els.peer = null;
       els.status.setAttribute('aria-live', 'assertive');
       els.status.textContent = 'They declined. The code is free again for someone else.';
       liveSet(id, { state: 'ready' });
@@ -541,14 +675,16 @@ function onSendMsg(m, els, card, getId, setTicket) {
     case 'cancelled':
       liveDrop(id);
       removeCard(card);
-      if (liveSend && liveSend.card === card) liveSend = null;
-      setOffering(false);
+      if (liveSend?.card === card) liveSend = null;
       break;
   }
 }
 async function pickAndSend(directory) {
   // Files can be picked several at a time; they go under one code.
-  const p = await invoke('pick_paths', { directory, multiple: !directory }).catch(() => []);
+  const p = await invoke('pick_paths', { directory, multiple: !directory }).catch((e) => {
+    toast({ title: 'Could not open the picker', sub: String(e), kind: 'error' });
+    return [];
+  });
   if (p && p.length) startSend(p);
 }
 ['#pick-file', '#pick-file-2'].forEach((s) => $(s).addEventListener('click', () => pickAndSend(false)));
@@ -564,13 +700,12 @@ function setDestLabel(dir) {
 }
 function codeInputs() { return [$('#recv-code-input'), $('#recv-code-input-2')]; }
 function currentCode() {
-  for (const el of codeInputs()) { const v = (el.value || '').trim(); if (v) return v; }
-  return '';
+  return $('#recv-code-input').value.trim();
 }
 codeInputs().forEach((el) => {
   el.addEventListener('input', () => {
-    const v = currentCode();
-    $('#recv-start').disabled = v.length === 0;
+    for (const other of codeInputs()) if (other !== el) other.value = el.value;
+    $('#recv-start').disabled = $('#recv-start-2').disabled = !currentCode();
     el.closest('.code-field').classList.remove('bad');
     $('#recv-error').textContent = '';
   });
@@ -618,8 +753,8 @@ function receiveErrorText(e) {
     default: return msg || 'Could not start the transfer. Try again.';
   }
 }
-async function beginReceive(ticket, dest, selected, label) {
-  return runReceive({ dest, label, start: (ch, myDest) => ((selected && selected.length)
+async function beginReceive(ticket, dest, selected, label, peer) {
+  return runReceive({ dest, label, peer, start: (ch, myDest) => ((selected && selected.length)
     ? invoke('start_receive_selected', { ticket, dest: myDest, selected, onEvent: ch })
     : invoke('start_receive', { ticket, dest: myDest, onEvent: ch })) });
 }
@@ -629,7 +764,7 @@ async function resumeReceive(t) {
   return runReceive({ dest: t.dest, label: t.name, resumeId: t.id,
     start: (ch) => invoke('resume_transfer', { id: t.id, onEvent: ch }) });
 }
-async function runReceive({ dest, label, start, resumeId }) {
+async function runReceive({ dest, label, start, resumeId, peer }) {
   $('#recv-error').textContent = '';
   showPanel('receive');
   const myDest = dest || DEFAULT_DEST;
@@ -643,19 +778,12 @@ async function runReceive({ dest, label, start, resumeId }) {
   els.name.textContent = 'Connecting…';
   if (myDest) { els.sub.textContent = 'saving to ' + myDest; cardDest.set(card, myDest); }
   if (label) { cardLabel.set(card, label); els.name.textContent = label; }
-  let id = null;
-  els.cancel.addEventListener('click', async () => {
-    if (id) await invoke('cancel_transfer', { id }).catch(() => {});
-    liveDrop(id); removeCard(card);
-  });
   els.open.addEventListener('click', () => revealFolder(myDest));
-  els.another.addEventListener('click', () => { liveDrop(id); removeCard(card); });
+  els.another.addEventListener('click', () => removeCard(card));
   if (resumeId) { els.name.textContent = 'Resuming…'; setRoute(els.route, 'resuming'); }
   try {
-    const ch = makeChannel(); ch.onmessage = (m) => onRecvMsg(m, els, card, () => id);
-    id = await start(ch, myDest);
-    card.dataset.id = id;
-    liveSet(id, { dir: 'recv', name: label || 'Incoming transfer', state: 'connecting', startedAt: new Date().toLocaleString() });
+    await trackTransfer(card, els, { dir: 'recv', name: label || 'Incoming transfer' },
+      (ch) => start(ch, myDest), (m, id) => onRecvMsg(m, els, card, id, peer));
   } catch (e) {
     removeCard(card);
     $('#recv-error').textContent = receiveErrorText(e);
@@ -668,20 +796,12 @@ const cardDest = new WeakMap();
 /** What the receive is called, learned from the verified preview at accept time. */
 const cardLabel = new WeakMap();
 const myDestOf = (card) => cardDest.get(card) || null;
-function onRecvMsg(m, els, card, getId) {
-  const id = getId();
+function onRecvMsg(m, els, card, id, peer) {
   switch (m.kind) {
     case 'transferring': {
       if (els.svg && !els.svg.dataset.lit) {
         els.svg.dataset.lit = '1'; els.svg.classList.remove('connecting');
-        igniteNode(els.svg, '.w-node.peer'); els.name.textContent = 'Receiving…';
-      }
-      // Resuming is DERIVED, not a new event kind: a transferring event that
-      // arrives after an error on the same transfer is a resume.
-      if (els.svg && els.svg.classList.contains('failed')) {
-        els.svg.classList.remove('failed'); els.svg.classList.add('resuming');
-        els.name.textContent = 'Resuming…';
-        setRoute(els.route, 'resuming');
+        igniteNode(els.svg, '.w-node.peer'); els.name.textContent = cardLabel.get(card) || 'Receiving…';
       }
       setRoute(els.route, m.route);
       const p = setBar(els.fill, els.svg, els.pct, m.offset, m.total);
@@ -692,12 +812,25 @@ function onRecvMsg(m, els, card, getId) {
     case 'done':
       if (els.svg) doneSpark(els.svg);
       setBar(els.fill, els.svg, els.pct, 1, 1);
-      els.name.textContent = 'Received ✓';
+      els.route.hidden = true;
+      els.name.textContent = 'Received · ' + (cardLabel.get(card) || 'files');
+      if (m.stats?.renamed?.length) {
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = 'Saved under a different name';
+        details.append(summary);
+        for (const file of m.stats.renamed) {
+          const line = document.createElement('div');
+          line.textContent = file.name + ' → ' + file.saved_as;
+          details.append(line);
+        }
+        card.append(details);
+      }
       els.status.textContent = `${fmtBytes(m.stats && m.stats.bytes)} in ${((m.stats && m.stats.seconds) || 0).toFixed(1)}s`;
       els.open.classList.remove('hidden'); els.another.classList.remove('hidden'); els.cancel.classList.add('hidden');
       liveDrop(id);
       trayFlash('done');
-      if (lastOfferPeer) { rememberDevice(lastOfferPeer); lastOfferPeer = null; }
+      if (peer) rememberDevice(peer);
       notify({
         title: 'Received ' + (cardLabel.get(card) || 'files'),
         sub: `${fmtBytes(m.stats && m.stats.bytes)} · saved to ${myDestOf(card) || 'your downloads'}`,
@@ -707,6 +840,7 @@ function onRecvMsg(m, els, card, getId) {
       break;
     case 'error': {
       const offline = m.code === 'unreachable';
+      els.route.hidden = true;
       if (els.svg) { els.svg.classList.add('failed'); els.svg.classList.remove('connecting', 'live'); }
       els.status.setAttribute('aria-live', 'assertive');
       els.name.textContent = offline ? 'Sender offline or code expired'
@@ -729,51 +863,75 @@ function onRecvMsg(m, els, card, getId) {
 }
 
 /* ==================== preview / accept, the consent gate ================= */
-let previewTicket = null, previewDest = null, previewLastFocus = null, previewFiles = [], previewLoaded = false;
-function checkedIndices() {
-  return $$('#preview-files .file-check').filter((c) => c.checked).map((c) => Number(c.dataset.index));
-}
+// One byte per file, independent of the visible page. Selection changes are
+// constant time and the all-files path never builds a 100,000-element index list.
+const PAGE_SIZE = 100;
+let preview = null, previewLastFocus = null;
 function updateAcceptState() {
-  const idx = checkedIndices();
-  const total = previewFiles.length;
-  $('#preview-accept').disabled = idx.length === 0;
-  $('#preview-accept').textContent = idx.length && idx.length < total ? `Accept ${idx.length} files` : 'Accept';
-  $('#preview-selcount').textContent = idx.length === total ? `All ${total} selected` : `${idx.length} of ${total} selected`;
-  const sum = idx.reduce((s, i) => s + (previewFiles[i] ? previewFiles[i].size : 0), 0);
-  $('#preview-seltotal').textContent = fmtBytes(sum);
+  const { files, count, bytes } = preview;
+  const total = files.length;
+  const accept = $('#preview-accept');
+  accept.disabled = !count;
+  accept.textContent = count ? `Accept ${count} file${count === 1 ? '' : 's'}` : 'Accept';
+  $('#preview-selcount').textContent = `${count} of ${total} selected`;
+  $('#preview-seltotal').textContent = fmtBytes(bytes);
   const all = $('#preview-all');
-  all.checked = idx.length === total; all.indeterminate = idx.length > 0 && idx.length < total;
+  all.checked = count === total && total > 0;
+  all.indeterminate = count > 0 && count < total;
 }
-function fillPreview(p) {
-  setRoute($('#preview-route'), p.route);
-  $('#preview-route').classList.add('pill');
-  previewFiles = p.files || [];
-  $('#preview-summary').textContent = `${previewFiles.length} file${previewFiles.length === 1 ? '' : 's'} · ${fmtBytes(p.totalBytes)}`;
-  const ul = $('#preview-files'); ul.innerHTML = '';
-  previewFiles.forEach((f, i) => {
+function renderPreviewPage() {
+  const { files, selected, page } = preview;
+  const ul = $('#preview-files');
+  const start = page * PAGE_SIZE, end = Math.min(files.length, start + PAGE_SIZE);
+  const rows = document.createDocumentFragment();
+  for (let i = start; i < end; i++) {
+    const f = files[i];
     const li = document.createElement('li'); li.className = 'file-row';
+    const label = document.createElement('label');
     const cb = document.createElement('input');
-    cb.type = 'checkbox'; cb.className = 'file-check'; cb.checked = true;
+    cb.type = 'checkbox'; cb.className = 'file-check'; cb.checked = !!selected[i];
     cb.dataset.index = String(i); cb.setAttribute('aria-label', `Include ${f.name}`);
-    cb.addEventListener('change', updateAcceptState);
     const name = document.createElement('span'); name.className = 'file-name'; name.textContent = f.name; name.title = f.name;
     const size = document.createElement('span'); size.className = 'file-size'; size.textContent = fmtBytes(f.size);
-    li.append(cb, name, size); ul.appendChild(li);
-  });
-  updateAcceptState();
+    label.append(cb, name, size); li.append(label); rows.append(li);
+  }
+  ul.replaceChildren(rows);
+  ul.scrollTop = 0;
+  $('#preview-pages').hidden = files.length <= PAGE_SIZE;
+  $('#preview-page').textContent = `${start + 1}–${end} of ${files.length}`;
+  $('#preview-prev').disabled = !page;
+  $('#preview-next').disabled = end === files.length;
 }
-$('#preview-all').addEventListener('change', (e) => {
-  $$('#preview-files .file-check').forEach((c) => { c.checked = e.target.checked; });
+$('#preview-prev').onclick = () => { preview.page--; renderPreviewPage(); };
+$('#preview-next').onclick = () => { preview.page++; renderPreviewPage(); };
+$('#preview-files').addEventListener('change', ({ target }) => {
+  const i = Number(target.dataset.index);
+  const delta = Number(target.checked) - preview.selected[i];
+  preview.selected[i] = Number(target.checked);
+  preview.count += delta;
+  preview.bytes += delta * preview.files[i].size;
   updateAcceptState();
 });
-async function openPreview(ticket, dest) {
-  previewTicket = ticket; previewDest = dest; previewLoaded = false; previewFiles = [];
+$('#preview-all').addEventListener('change', (e) => {
+  const on = e.target.checked;
+  preview.selected.fill(Number(on));
+  preview.count = on ? preview.files.length : 0;
+  preview.bytes = on ? preview.total : 0;
+  $$('#preview-files .file-check').forEach((c) => { c.checked = on; });
+  updateAcceptState();
+});
+async function openPreview(ticket, dest, peer = null) {
+  const request = { ticket, dest, peer, page: 0 };
+  preview = request;
+  $('#preview-pages').hidden = true;
+  $('.preview-selectall').hidden = true;
+  $('.preview-meta').hidden = true;
   previewLastFocus = document.activeElement;
   $('#recv-error').textContent = '';
   $('#preview-summary').textContent = 'Connecting to the sender…';
   $('#preview-files').innerHTML = '';
   $('#preview-selcount').textContent = ''; $('#preview-seltotal').textContent = '';
-  const route = $('#preview-route'); route.textContent = 'connecting'; route.className = 'pill connecting';
+  const route = $('#preview-route'); delete route.dataset.route; route.textContent = 'connecting'; route.className = 'pill connecting';
   const accept = $('#preview-accept'); accept.disabled = true; accept.classList.remove('hidden'); accept.textContent = 'Accept';
   const decline = $('#preview-decline'); decline.textContent = 'Cancel';
   $('#preview-note').textContent = 'Nothing is saved until you accept.';
@@ -781,14 +939,24 @@ async function openPreview(ticket, dest) {
   decline.focus();
   try {
     const p = await invoke('inspect_ticket', { ticket });
-    if (previewTicket !== ticket) return;
-    fillPreview(p);
-    previewLoaded = true;
+    if (preview !== request) return;
+    const files = p.files;
+    const count = files.length;
+    Object.assign(request, { files, count, bytes: p.totalBytes, total: p.totalBytes,
+      selected: new Uint8Array(count).fill(1) });
+    setRoute($('#preview-route'), p.route);
+    $('.preview-meta').hidden = false;
+    $('.preview-selectall').hidden = false;
+    $('#preview-summary').textContent = `${count} file${count === 1 ? '' : 's'} · ${fmtBytes(p.totalBytes)}`;
+    renderPreviewPage();
+    updateAcceptState();
     decline.textContent = 'Decline';
-    $('#preview-note').textContent = 'Nothing is saved until you accept. Untick anything you do not want, only what you choose is transferred.';
+    $('#preview-note').textContent = count > PAGE_SIZE
+      ? 'Only selected files will be saved. The top checkbox applies to all pages.'
+      : 'Only the files you select will be saved.';
     accept.focus();
   } catch (e) {
-    if (previewTicket !== ticket) return;
+    if (preview !== request) return;
     const kind = e && e.kind;
     if (kind === 'unreachable' || !kind) {
       $('#preview-summary').textContent = 'Sender offline, or this code has expired.';
@@ -803,24 +971,24 @@ async function openPreview(ticket, dest) {
 }
 function closePreview() {
   $('#recv-preview').classList.add('hidden');
-  previewTicket = null; previewDest = null; previewLoaded = false;
-  if (previewLastFocus && previewLastFocus.focus) previewLastFocus.focus();
+  preview = null;
+  $('#preview-files').replaceChildren();
+  if (previewLastFocus) previewLastFocus.focus();
   showNextOffer();
 }
 $('#preview-accept').addEventListener('click', () => {
-  const t = previewTicket, d = previewDest, total = previewFiles.length;
-  const idx = checkedIndices();
+  if (!preview?.count) return;
+  const { files, selected, count, ticket, dest, peer } = preview;
+  const indices = count === files.length ? null : [];
+  if (indices) selected.forEach((on, i) => { if (on) indices.push(i); });
+  const label = count === 1 ? files[selected.indexOf(1)].name : `${count} files`;
   closePreview();
-  if (!t) return;
-  const selected = (idx.length > 0 && idx.length < total) ? idx : null;
-  const picked = idx.length === 1 && previewFiles[idx[0]] ? previewFiles[idx[0]].name
-    : `${idx.length} file${idx.length === 1 ? '' : 's'}`;
   codeInputs().forEach((el) => { el.value = ''; });
-  $('#recv-start').disabled = true;
-  beginReceive(t, d, selected, picked);
+  $('#recv-start').disabled = $('#recv-start-2').disabled = true;
+  beginReceive(ticket, dest, indices, label, peer);
 });
 $('#preview-decline').addEventListener('click', () => {
-  if (previewTicket && previewLoaded) invoke('send_control', { ticket: previewTicket, kind: 'decline' }).catch(() => {});
+  if (preview?.files) invoke('send_control', { ticket: preview.ticket, kind: 'decline' }).catch(() => {});
   closePreview();
 });
 // Dismissing the preview any way at all is a decline: it releases the code on
@@ -845,7 +1013,7 @@ function actRow({ dir, name, meta, pct, pill, pillClass, actions, onOpen }) {
   if (onOpen) {
     row.tabIndex = 0;
     row.addEventListener('click', (e) => { if (!e.target.closest('button')) onOpen(); });
-    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } });
+    row.addEventListener('keydown', (e) => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(); } });
   }
   const a = row.querySelector('.js-actions');
   (actions || []).forEach(({ label, onClick, cls }) => {
@@ -855,41 +1023,56 @@ function actRow({ dir, name, meta, pct, pill, pillClass, actions, onOpen }) {
   });
   return row;
 }
+function livePill(t) {
+  if (t.state === 'ready') return { text: 'waiting', style: 'connecting' };
+  if (t.route === 'direct' || t.route === 'relayed') return { text: t.route, style: t.route };
+  return { text: t.state, style: 'connecting' };
+}
 function renderActivityLive() {
   if (liveRenderTimer) { clearTimeout(liveRenderTimer); liveRenderTimer = null; }
-  const list = $('#act-live'), section = $('#act-live-section');
-  const items = [...live.entries()];
-  section.hidden = items.length === 0;
-  // Rebuilding the rows would take keyboard focus away from a focused row:
-  // remember which one had it and give it back.
-  const focusedId = document.activeElement && document.activeElement.closest
-    && document.activeElement.closest('#act-live .act-row') ? document.activeElement.closest('.act-row').dataset.id : null;
-  list.innerHTML = '';
-  items.forEach(([id, t]) => {
-    list.appendChild(actRow({
-      dir: t.dir, name: t.name, meta: t.meta,
-      pct: t.state === 'transferring' ? t.pct : null,
-      pill: t.state === 'ready' ? 'waiting' : (t.route || t.state),
-      pillClass: t.route === 'direct' ? 'direct' : t.route === 'relayed' ? 'relayed' : 'connecting',
-      onOpen: () => openDrawer({
-        kind: t.dir === 'recv' ? 'Receiving' : 'Sending',
-        title: t.name, sub: t.meta, pct: t.pct, id,
-        pill: t.route || t.state, pillClass: t.route === 'direct' ? 'direct' : t.route === 'relayed' ? 'relayed' : 'connecting',
-        rate: t.meta, canCancel: true, ticket: t.ticket,
-        facts: [['Peer', t.peer], ['Route', t.route || 'connecting'], ['Started', t.startedAt], ['Verified', 'BLAKE3, per chunk']],
-      }),
-    }));
-    list.lastElementChild.dataset.id = id;
-  });
-  if (focusedId) {
-    const again = [...list.children].find((r) => r.dataset.id === focusedId);
-    if (again) again.focus();
-  }
-  $('#act-live-meta').textContent = items.length ? `${items.length} running` : '';
-  broadcastLive();
   const badge = $('#activity-badge');
-  badge.textContent = String(items.length);
-  badge.classList.toggle('hidden', items.length === 0);
+  badge.textContent = String(live.size);
+  badge.classList.toggle('hidden', !live.size);
+  broadcastLive();
+  if (curPanel !== 'activity') return;
+
+  const list = $('#act-live');
+  $('#act-live-section').hidden = !live.size;
+  $('#act-live-meta').textContent = live.size ? `${live.size} running` : '';
+  const rows = new Map([...list.children].map((row) => [row.dataset.id, row]));
+  for (const [id, row] of rows) if (!live.has(id)) row.remove();
+  for (const [id, t] of live) {
+    const status = livePill(t);
+    let row = rows.get(id);
+    if (!row) {
+      row = actRow({ dir: t.dir, name: t.name, pill: t.state, onOpen: () => {
+        const item = live.get(id);
+        if (!item) return;
+        openDrawer({
+          kind: item.dir === 'recv' ? 'Receiving' : 'Sending',
+          title: item.name, sub: item.meta, pct: item.pct, id,
+          pill: livePill(item).text, pillClass: livePill(item).style,
+          canCancel: true, ticket: item.ticket,
+          facts: [['Started', item.startedAt], ['Verified', 'BLAKE3, per chunk']],
+        });
+      } });
+      row.dataset.id = id;
+      list.append(row);
+    }
+    row.querySelector('.js-meta').textContent = t.meta;
+    row.querySelector('.js-pct').textContent = t.state === 'transferring' ? Math.round(t.pct * 100) + '%' : '';
+    const pill = row.querySelector('.js-pill');
+    pill.textContent = status.text;
+    pill.className = 'pill js-pill ' + status.style;
+    if (drawerCtx?.id === id) {
+      $('#drawer-sub').textContent = t.meta;
+      $('#drawer-pill').textContent = pill.textContent;
+      $('#drawer-pill').className = 'pill ' + status.style;
+      setBar($('#drawer .w-fill'), null, $('#drawer-pct'), t.pct, 1);
+      drawerCtx.ticket = t.ticket;
+      $('#drawer-copy').classList.toggle('hidden', !t.ticket);
+    }
+  }
   updateActivityEmpty();
 }
 function updateActivityEmpty() {
@@ -899,60 +1082,78 @@ function updateActivityEmpty() {
 }
 const STATUS_LABEL = { active: 'In progress', done: 'Done', error: 'Failed', cancelled: 'Cancelled', interrupted: 'Interrupted' };
 const STATUS_PILL = { done: 'done', error: 'failed', cancelled: 'failed', interrupted: 'resuming', active: 'connecting' };
+let historyRequest = 0;
 async function loadHistory() {
+  const request = ++historyRequest;
   const list = $('#history-list'), section = $('#act-earlier-section');
   const clearBtn = $('#clear-history');
   let items = [];
-  try { items = await invoke('list_transfers'); } catch (_) {}
+  try { items = await invoke('list_transfers'); }
+  catch (_) {
+    if (request === historyRequest) toast({ title: 'Could not load history', kind: 'error', action: { label: 'Retry', onClick: loadHistory } });
+    return;
+  }
+  if (request !== historyRequest) return;
+  items = items.filter((item) => !live.has(item.id) && item.status !== 'active');
+  const more = $('#more-history');
+  more.hidden = true;
+  more.onclick = null;
   list.innerHTML = '';
-  section.hidden = !items || !items.length;
-  if (clearBtn) clearBtn.classList.toggle('hidden', !items || !items.length);
-  if (items && items.length) {
-    items.forEach((t, i) => {
-      const dir = (t.direction || '').toLowerCase();
-      // The engine resumes an interrupted or failed receive under the same id,
-      // with the files that were chosen; only what is missing is downloaded.
-      const resumable = dir === 'receive' && (t.status === 'interrupted' || t.status === 'error') && t.ticket && t.dest;
-      const sources = (t.sources && t.sources.length) ? t.sources : (t.source ? [t.source] : []);
-      const resendable = dir === 'send' && sources.length > 0;
-      const actions = [];
-      const failedish = t.status === 'error' || t.status === 'cancelled';
-      if (resumable) actions.push({ label: 'Resume', cls: 'btn-ghost', onClick: () => { showPanel('receive'); resumeReceive(t); } });
-      else if (resendable) actions.push({
-        // "Retry" when it never got through, "Resend" when it did: same call,
-        // but the label should say which situation the user is in.
-        label: failedish ? 'Retry' : 'Resend', cls: 'btn-ghost',
-        onClick: () => { showPanel('send'); startSend(sources); },
+  section.hidden = !items.length;
+  clearBtn.classList.toggle('hidden', !items.length);
+  if (items.length) {
+    let cursor = 0;
+    const appendPage = () => {
+      const page = items.slice(cursor, cursor + PAGE_SIZE);
+      cursor += page.length;
+      more.hidden = cursor === items.length;
+      page.forEach((t) => {
+        const dir = (t.direction || '').toLowerCase();
+        // The engine resumes an interrupted or failed receive under the same id,
+        // with the files that were chosen; only what is missing is downloaded.
+        const resumable = dir === 'receive' && (t.status === 'interrupted' || t.status === 'error') && t.ticket && t.dest;
+        const sources = (t.sources && t.sources.length) ? t.sources : (t.source ? [t.source] : []);
+        const resendable = dir === 'send' && sources.length > 0;
+        const actions = [];
+        const failedish = t.status === 'error' || t.status === 'cancelled';
+        if (resumable) actions.push({ label: 'Resume', cls: 'btn-ghost', onClick: () => { showPanel('receive'); resumeReceive(t); } });
+        else if (resendable) actions.push({
+          // "Retry" when it never got through, "Resend" when it did: same call,
+          // but the label should say which situation the user is in.
+          label: failedish ? 'Retry' : 'Resend', cls: 'btn-ghost',
+          onClick: () => { showPanel('send'); startSend(sources); },
+        });
+        if (t.status === 'done' && t.dest) actions.push({ label: 'Reveal', onClick: () => revealFolder(t.dest) });
+        const row = actRow({
+          dir: dir === 'send' ? 'send' : 'recv',
+          name: t.name || 'transfer',
+          meta: `${fmtBytes(t.total_bytes)} · ${dir === 'send' ? 'sent' : 'received'}`,
+          pct: null,
+          pill: STATUS_LABEL[t.status] || t.status || '',
+          pillClass: STATUS_PILL[t.status] || '',
+          actions,
+          onOpen: () => openDrawer({
+            kind: dir === 'send' ? 'Sent' : 'Received',
+            title: t.name || 'transfer',
+            sub: `${t.file_count || 0} file${(t.file_count || 0) === 1 ? '' : 's'} · ${fmtBytes(t.total_bytes)}`,
+            pct: t.total_bytes ? Math.min(1, (t.transferred || 0) / t.total_bytes) : null,
+            pill: STATUS_LABEL[t.status] || t.status, pillClass: STATUS_PILL[t.status] || '',
+            finished: t.status === 'done', ticket: t.ticket, canCancel: false,
+            facts: [
+              ['Status', STATUS_LABEL[t.status] || t.status],
+              ['Size', fmtBytes(t.total_bytes)],
+              ['Saved to', t.dest],
+              ['Source', sources.join(', ')],
+              ['Started', t.created_at ? new Date(t.created_at * 1000).toLocaleString() : ''],
+              ['Verified', 'BLAKE3, per chunk'],
+            ],
+          }),
+        });
+        list.appendChild(row);
       });
-      if (t.status === 'done' && t.dest) actions.push({ label: 'Reveal', onClick: () => revealFolder(t.dest) });
-      const row = actRow({
-        dir: dir === 'send' ? 'send' : 'recv',
-        name: t.name || 'transfer',
-        meta: `${fmtBytes(t.total_bytes)} · ${dir === 'send' ? 'sent' : 'received'}`,
-        pct: null,
-        pill: STATUS_LABEL[t.status] || t.status || '',
-        pillClass: STATUS_PILL[t.status] || '',
-        actions,
-        onOpen: () => openDrawer({
-          kind: dir === 'send' ? 'Sent' : 'Received',
-          title: t.name || 'transfer',
-          sub: `${t.file_count || 0} file${(t.file_count || 0) === 1 ? '' : 's'} · ${fmtBytes(t.total_bytes)}`,
-          pct: t.total_bytes ? Math.min(1, (t.transferred || 0) / t.total_bytes) : null,
-          pill: STATUS_LABEL[t.status] || t.status, pillClass: STATUS_PILL[t.status] || '',
-          finished: t.status === 'done', ticket: t.ticket, canCancel: false,
-          facts: [
-            ['Status', STATUS_LABEL[t.status] || t.status],
-            ['Size', fmtBytes(t.total_bytes)],
-            ['Saved to', t.dest],
-            ['Source', sources.join(', ')],
-            ['Started', t.created_at ? new Date(t.created_at * 1000).toLocaleString() : ''],
-            ['Verified', 'BLAKE3, per chunk'],
-          ],
-        }),
-      });
-      list.appendChild(row);
-      if (canAnim) row.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: Math.min(i, 6) * 40, easing: EASE_OUT });
-    });
+    };
+    more.onclick = appendPage;
+    appendPage();
   }
   updateActivityEmpty();
 }
@@ -973,6 +1174,7 @@ function openDrawer(ctx) {
   pill.className = 'pill ' + (ctx.pillClass || '');
   pill.classList.toggle('hidden', !ctx.pill);
   $('#drawer-rate').textContent = ctx.rate || '';
+  $('#drawer .wire').classList.toggle('done', !!ctx.finished);
   const fill = $('#drawer .w-fill');
   if (fill) fill.style.strokeDashoffset = String(1 - (ctx.pct || 0));
   $$('#drawer .w-node').forEach((n) => n.classList.toggle('done', ctx.finished === true));
@@ -988,12 +1190,23 @@ function openDrawer(ctx) {
   const ul = $('#drawer-files'); ul.innerHTML = '';
   const setFiles = (files) => {
     ul.innerHTML = '';
-    (files || []).forEach((f) => {
-      const li = document.createElement('li'); li.className = 'file-row';
-      const n = document.createElement('span'); n.className = 'file-name'; n.textContent = f.name; n.title = f.name;
-      const sz = document.createElement('span'); sz.className = 'file-size'; sz.textContent = fmtBytes(f.size);
-      li.append(n, sz); ul.appendChild(li);
-    });
+    let cursor = 0;
+    const more = document.createElement('button');
+    more.className = 'btn-quiet sm';
+    more.textContent = 'Show more files';
+    const append = () => {
+      more.remove();
+      (files || []).slice(cursor, cursor + PAGE_SIZE).forEach((f) => {
+        const li = document.createElement('li'); li.className = 'file-row';
+        const n = document.createElement('span'); n.className = 'file-name'; n.textContent = f.name; n.title = f.name;
+        const sz = document.createElement('span'); sz.className = 'file-size'; sz.textContent = fmtBytes(f.size);
+        li.append(n, sz); ul.appendChild(li);
+      });
+      cursor += PAGE_SIZE;
+      if (files && cursor < files.length) ul.append(more);
+    };
+    more.onclick = append;
+    append();
     if (!files || !files.length) {
       const li = document.createElement('li'); li.className = 'file-row';
       li.innerHTML = '<span class="file-name">File list unavailable for this transfer.</span>';
@@ -1017,20 +1230,21 @@ function openDrawer(ctx) {
 function closeDrawer() {
   $('#drawer').classList.add('hidden');
   drawerCtx = null;
+  $('#drawer-files').replaceChildren();
   if (drawerLastFocus && drawerLastFocus.focus) drawerLastFocus.focus();
+  showNextOffer();
 }
 $('#drawer-close').addEventListener('click', closeDrawer);
 $('#drawer').addEventListener('click', (e) => { if (e.target.id === 'drawer') closeDrawer(); });
 $('#drawer-copy').addEventListener('click', () => {
-  if (drawerCtx && drawerCtx.ticket && navigator.clipboard) {
-    navigator.clipboard.writeText(drawerCtx.ticket);
-    const b = $('#drawer-copy'); b.textContent = 'Copied ✓';
-    setTimeout(() => { b.textContent = 'Copy code again'; }, 1400);
-  }
+  if (drawerCtx?.ticket) copyText(drawerCtx.ticket, $('#drawer-copy'), 'Copy code again');
 });
 $('#drawer-cancel').addEventListener('click', async () => {
   if (drawerCtx && drawerCtx.canCancel && drawerCtx.id) {
-    await invoke('cancel_transfer', { id: drawerCtx.id }).catch(() => {});
+    const current = drawerCtx;
+    try { await invoke('cancel_transfer', { id: current.id }); }
+    catch (e) { toast({ title: 'Could not cancel transfer', sub: String(e), kind: 'error' }); return; }
+    if (drawerCtx !== current) return;
   }
   closeDrawer();
 });
@@ -1049,7 +1263,7 @@ function openTextSheet() {
   $('#sheet-text').classList.remove('hidden');
   $('#text-body').focus();
 }
-function closeTextSheet() { $('#sheet-text').classList.add('hidden'); }
+function closeTextSheet() { $('#sheet-text').classList.add('hidden'); showNextOffer(); }
 $('#text-body').addEventListener('input', textStats);
 $('#text-close').addEventListener('click', closeTextSheet);
 $('#text-cancel').addEventListener('click', closeTextSheet);
@@ -1080,23 +1294,18 @@ $('#clear-history').addEventListener('click', async () => {
     ? await dialog.ask(question, { title: 'Clear history', kind: 'warning', okLabel: 'Clear', cancelLabel: 'Keep' }).catch(() => false)
     : window.confirm(question);
   if (!yes) return;
-  try { await invoke('clear_transfers'); } catch (e) { console.warn(e); }
+  try { await invoke('clear_transfers'); }
+  catch (e) { toast({ title: 'Could not clear history', sub: String(e), kind: 'error' }); return; }
   loadHistory();
 });
 
 /* ============================== settings bits ============================ */
-$('#copy-id').addEventListener('click', () => {
-  const id = $('#endpoint-id').textContent;
-  if (navigator.clipboard && id) {
-    navigator.clipboard.writeText(id);
-    const b = $('#copy-id'); b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy'; }, 1400);
-  }
-});
+$('#copy-id').addEventListener('click', () => copyText($('#endpoint-id').textContent, $('#copy-id'), 'Copy'));
 $('#change-folder').addEventListener('click', async () => {
   const dir = await invoke('pick_dest_dir').catch(() => null);
   if (dir) {
+    if (!await setPref('destDir', dir)) return;
     localStorage.setItem('dropwire-default-dir', dir);
-    setPref('destDir', dir);
     const l = $('#default-folder-label'); l.textContent = dir; l.title = dir;
     recvDest = dir; setDestLabel(dir);
   }
@@ -1105,13 +1314,14 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('.js-ext');
   if (!a) return;
   e.preventDefault();
-  invoke('open_external', { url: a.dataset.url }).catch(() => {});
+  invoke('open_external', { url: a.dataset.url }).catch(() => toast({ title: 'Could not open link', sub: a.dataset.url, kind: 'error' }));
 });
 
 /* ======================= drag & drop (real fs paths) ===================== */
 if (HAS_TAURI && TAURI.webview && TAURI.webview.getCurrentWebview) {
   TAURI.webview.getCurrentWebview().onDragDropEvent((event) => {
     const dz = $('#send-pick'); const t = event.payload.type;
+    if (anyModalOpen()) { dz.classList.remove('dragover'); return; }
     if (t === 'enter' || t === 'over') { if (curPanel !== 'send') showPanel('send'); dz.classList.add('dragover'); }
     else if (t === 'leave') dz.classList.remove('dragover');
     else if (t === 'drop') {
@@ -1152,12 +1362,13 @@ const OS_ICON = {
 };
 function nearbySetSwitch(on) {
   [$('#nearby-toggle'), $('#nearby-toggle-2')].forEach((t) => { if (t) t.setAttribute('aria-checked', on ? 'true' : 'false'); });
-  const r = $('#nearby-radar'); if (r) r.classList.toggle('on', on);
 }
-function nearbyStatus(text) { const el = $('#nearby-status'); if (el) el.textContent = text; }
+function nearbyStatus(text) { const el = $('#nearby-status'); if (el && el.textContent !== text) el.textContent = text; }
+function deviceVersion(d) { return JSON.stringify([d.name, d.os, d.fingerprint]); }
 function deviceRow(d) {
   const row = document.getElementById('tpl-device').content.firstElementChild.cloneNode(true);
   row.dataset.eid = d.endpointId;
+  row.dataset.version = deviceVersion(d);
   const name = d.name || 'Dropwire device';
   const n = row.querySelector('.js-name'); n.textContent = name; n.title = name;
   const os = (d.os || '').toLowerCase();
@@ -1175,59 +1386,72 @@ function deviceRow(d) {
 function renderDevices() {
   const list = $('#nearby-devices');
   if (!list) return;
-  const seen = new Set();
+  const rows = new Map([...list.querySelectorAll('.device')].map((row) => [row.dataset.eid, row]));
   for (const d of nearby.devices.values()) {
-    seen.add(d.endpointId);
-    if (!list.querySelector('[data-eid="' + CSS.escape(d.endpointId) + '"]')) list.appendChild(deviceRow(d));
+    const row = rows.get(d.endpointId);
+    if (!row) list.appendChild(deviceRow(d));
+    else if (row !== nearby.offerRow && row.dataset.version !== deviceVersion(d)) row.replaceWith(deviceRow(d));
+    rows.delete(d.endpointId);
   }
-  list.querySelectorAll('.device').forEach((row) => { if (!seen.has(row.dataset.eid)) row.remove(); });
+  for (const row of rows.values()) if (row !== nearby.offerRow) row.remove();
   let empty = list.querySelector('.device-empty');
-  if (!seen.size) {
+  if (!nearby.devices.size && !nearby.offerRow) {
     if (!empty) {
       empty = document.createElement('div');
       empty.className = 'device-empty';
       list.appendChild(empty);
     }
-    empty.textContent = nearby.on
-      ? 'No devices yet. Both machines need Dropwire open on the same network.'
-      : 'You are invisible. Turn sharing on to appear to nearby devices.';
+    const message = nearby.on
+      ? 'No devices found. Open Dropwire on another device on this network.'
+      : 'Turn on sharing to find devices on this network.';
+    if (empty.textContent !== message) empty.textContent = message;
   } else if (empty) empty.remove();
 }
-async function nearbyPoll() {
+// Schedule from completion, never on an interval. A response from a
+// previous session must not repopulate the list after sharing is off.
+let nearbySession = 0;
+async function nearbyPoll(session) {
   try {
     const devs = await invoke('nearby_list');
-    nearby.devices.clear();
-    for (const d of devs || []) nearby.devices.set(d.endpointId, d);
+    if (session !== nearbySession) return;
+    nearby.devices = new Map(devs.map((d) => [d.endpointId, d]));
     renderDevices();
     const n = nearby.devices.size;
-    nearbyStatus(!n ? 'Looking on this network…' : (n === 1 ? '1 on this network' : n + ' on this network'));
-  } catch (_) { renderDevices(); /* engine not reachable: still show the empty state */ }
+    nearbyStatus(n ? n + ' on this network' : 'Looking on this network…');
+  } catch (_) {
+    if (session !== nearbySession) return;
+    nearby.devices.clear();
+    renderDevices();
+    nearbyStatus('Could not refresh devices. Retrying…');
+  }
+  nearby.poll = setTimeout(() => nearbyPoll(session), 2500);
 }
-async function nearbyStart() {
-  if (nearby.started) return;
-  nearby.started = true;
-  nearbySetSwitch(true);
-  try { await invoke('nearby_start'); } catch (_) {}
-  if (!nearby.started || !nearby.on) return;
-  await nearbyPoll();
-  if (!nearby.started || !nearby.on) return;
-  if (nearby.poll) clearInterval(nearby.poll);
-  nearby.poll = setInterval(nearbyPoll, 2500);
+async function changeNearby(on, persist = false) {
+  const toggles = [$('#nearby-toggle'), $('#nearby-toggle-2')];
+  toggles.forEach((b) => { b.disabled = true; });
+  try {
+    if (on) await invoke('nearby_start');
+    else if (nearby.started) await invoke('nearby_stop');
+    nearby.started = nearby.on = on;
+    nearbySetSwitch(on);
+    clearTimeout(nearby.poll);
+    const session = ++nearbySession;
+    nearby.devices.clear();
+    renderDevices();
+    if (on) nearbyPoll(session);
+    else nearbyStatus('Sharing is off');
+    if (persist && await setPref('nearbyOn', on)) localStorage.setItem('dropwire-nearby', on ? 'on' : 'off');
+  } catch (e) {
+    nearby.on = nearby.started;
+    nearbySetSwitch(nearby.started);
+    renderDevices();
+    nearbyStatus(on ? 'Discovery unavailable' : 'Sharing may still be on');
+    toast({ title: on ? 'Could not start sharing' : 'Could not stop sharing', sub: String(e), kind: 'error' });
+  } finally {
+    toggles.forEach((b) => { b.disabled = false; });
+  }
 }
-function nearbyStop() {
-  nearbySetSwitch(false);
-  if (nearby.poll) { clearInterval(nearby.poll); nearby.poll = null; }
-  nearby.devices.clear(); renderDevices();
-  nearbyStatus('Sharing is off, this device is invisible.');
-  if (nearby.started) invoke('nearby_stop').catch(() => {});
-  nearby.started = false;
-}
-function toggleNearby() {
-  nearby.on = !nearby.on;
-  localStorage.setItem('dropwire-nearby', nearby.on ? 'on' : 'off');
-  setPref('nearbyOn', nearby.on);
-  if (nearby.on) { showPanel('send'); nearbyStart(); } else nearbyStop();
-}
+function toggleNearby() { changeNearby(!nearby.started, true); }
 
 /* ---- outgoing: tap a device to offer the live send ---- */
 function setOffering(on) {
@@ -1236,11 +1460,6 @@ function setOffering(on) {
   if (list) list.classList.toggle('offering', on);
 }
 function offerToDevice(d, row) {
-  if (!liveSend) {
-    showPanel('send');
-    nearbyStatus('Pick something to send first, then tap a device.');
-    return;
-  }
   if (nearby.offering) {
     // Tapping the device being asked takes the offer back; any other waits.
     if (nearby.offerRow === row && nearby.offerId) {
@@ -1250,7 +1469,12 @@ function offerToDevice(d, row) {
     }
     return;
   }
-  const els = liveSend.els;
+  if (!liveSend) {
+    toast({ title: 'Choose files first', sub: 'Then select this device to send them.' });
+    $('#pick-file').focus();
+    return;
+  }
+  const { els, id: transferId } = liveSend;
   const who = d.name || 'the device';
   setOffering(true);
   nearby.offerRow = row; nearby.offerId = null;
@@ -1267,15 +1491,15 @@ function offerToDevice(d, row) {
   };
   const ch = makeChannel();
   ch.onmessage = (u) => {
+    if (!live.has(transferId)) { done(); return; }
     switch (u.kind) {
       case 'waiting': break;
       case 'accepted':
         done();
-        // Remember them by the name their device sent over the verified
-        // connection, not the one the network announcement carried.
-        rememberDevice(Object.assign({}, d, { name: u.name || d.name }));
+        // Remember this peer only when its transfer completes.
+        els.peer = { ...d, name: u.name || d.name };
         els.status.textContent = `${u.name || d.name || 'They'} accepted, sending…`;
-        if (els.svg && !els.svg.dataset.lit) { els.svg.dataset.lit = '1'; els.svg.classList.remove('connecting'); igniteNode(els.svg, '.w-node.peer'); }
+        if (els.svg) { els.svg.dataset.lit = '1'; els.svg.classList.remove('connecting'); igniteNode(els.svg, '.w-node.peer'); }
         break;
       case 'declined':
         // The send keeps going: the code still works for someone else.
@@ -1296,7 +1520,7 @@ function offerToDevice(d, row) {
         break;
     }
   };
-  invoke('nearby_offer', { endpointId: d.endpointId, transferId: liveSend.id, onUpdate: ch })
+  invoke('nearby_offer', { endpointId: d.endpointId, transferId, onUpdate: ch })
     .then((offerId) => { if (nearby.offering && nearby.offerRow === row) nearby.offerId = offerId; })
     .catch((e) => {
       done();
@@ -1308,9 +1532,9 @@ function offerToDevice(d, row) {
 
 /* ---- incoming: the consent dialog ---- */
 let offerState = null, offerLastFocus = null;
-/* The peer an in-flight receive came from, so a completed transfer can
-   remember the device it actually happened with. */
-let lastOfferPeer = null;
+function offerPeer(offer) {
+  return { endpointId: offer.fromEndpointId, name: offer.deviceName, fingerprint: offer.fingerprint };
+}
 const OFFER_TTL_MS = 112000; // just inside the sender's 115s self-decline
 function anyModalOpen() {
   return !$('#nearby-offer-modal').classList.contains('hidden')
@@ -1322,25 +1546,19 @@ function anyModalOpen() {
 }
 function enqueueOffer(offer) {
   if (!offer || !offer.offerId) return;
-  // Trusted + skip-the-code: go straight to the verified preview. They still
-  // confirmed on their side, and the file list still gates what is written.
-  if (PREFS.skipCodeForTrusted && isTrusted(offer.fromEndpointId)) {
-    nearby.offers.set(offer.offerId, offer);
-    lastOfferPeer = { endpointId: offer.fromEndpointId, name: offer.deviceName, fingerprint: offer.fingerprint };
-    invoke('nearby_respond', { offerId: offer.offerId, accept: true })
-      .then(() => openPreview(offer.ticket, recvDest || PREFS.destDir || null))
-      .catch(() => { nearby.offers.delete(offer.offerId); showOfferModal(offer); });
-    return;
-  }
   if (nearby.offers.has(offer.offerId)) return;
-  if (nearby.queue.some((o) => o.offerId === offer.offerId)) return;
-  if (offerState || anyModalOpen()) { nearby.queue.push(offer); return; }
-  showOfferModal(offer);
+  nearby.offers.set(offer.offerId, offer);
+  nearby.queue.push(offer);
+  showNextOffer();
 }
 function showNextOffer() {
   if (offerState || anyModalOpen()) return;
   const next = nearby.queue.shift();
-  if (next) showOfferModal(next);
+  if (next) {
+    showOfferModal(next);
+    // Trusted peers still wait their turn and never bypass the file preview.
+    if (PREFS.skipCodeForTrusted && isTrusted(next.fromEndpointId)) $('#offer-accept').click();
+  }
 }
 function showOfferModal(offer) {
   nearby.offers.set(offer.offerId, offer);
@@ -1380,7 +1598,9 @@ function showOfferModal(offer) {
 }
 function expireOfferModal(offerId) {
   if (!offerState || offerState.offerId !== offerId) return;
-  $('#offer-note').textContent = 'This offer expired, ask them to send again.';
+  nearby.offers.delete(offerId);
+  clearInterval(nearby.countdown);
+  $('#offer-note').textContent = 'This offer expired. Ask them to send again.';
   $('#offer-countdown').textContent = '';
   $('#offer-accept').disabled = true;
   setTimeout(() => { if (offerState && offerState.offerId === offerId) closeOfferModal(); }, 1600);
@@ -1405,16 +1625,16 @@ $('#offer-accept').addEventListener('click', async () => {
   try { await invoke('nearby_respond', { offerId: offer.offerId, accept: true }); } catch (_) { ok = false; }
   const ticket = offer.ticket;
   if (!ok) { acceptBtn.textContent = 'Accept & preview'; expireOfferModal(offer.offerId); return; }
-  lastOfferPeer = { endpointId: offer.fromEndpointId, name: offer.deviceName, fingerprint: offer.fingerprint };
+  if (offerState !== offer || !nearby.offers.has(offer.offerId)) return;
   closeOfferModal(false);
   // Same verified preview as the code flow: names and sizes come from the
   // manifest the code commits to, not from the sender's claim in the offer.
-  openPreview(ticket, recvDest || localStorage.getItem('dropwire-default-dir') || null);
+  openPreview(ticket, recvDest || PREFS.destDir || null, offerPeer(offer));
 });
 $('#offer-decline').addEventListener('click', async () => {
   const offer = offerState; if (!offer) { closeOfferModal(); return; }
-  try { await invoke('nearby_respond', { offerId: offer.offerId, accept: false }); } catch (_) {}
   closeOfferModal();
+  try { await invoke('nearby_respond', { offerId: offer.offerId, accept: false }); } catch (_) {}
 });
 // As with the preview, dismissing the offer is a decline, so the sender hears
 // at once instead of waiting out the timer.
@@ -1427,12 +1647,27 @@ function withdrawOffer(offerId) {
   nearby.queue = nearby.queue.filter((o) => o.offerId !== offerId);
   nearby.offers.delete(offerId);
   if (offerState && offerState.offerId === offerId) {
+    clearInterval(nearby.countdown);
     $('#offer-note').textContent = 'They took this offer back.';
     $('#offer-countdown').textContent = '';
     $('#offer-accept').disabled = true;
     setTimeout(() => { if (offerState && offerState.offerId === offerId) closeOfferModal(); }, 1600);
   }
 }
+
+// Keep keyboard navigation within an open dialog, including the preview.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const dialog = $('[role=dialog]:not(.hidden)');
+  if (!dialog) return;
+  const stops = [...dialog.querySelectorAll('button:enabled, input:enabled, textarea, a[href], [tabindex="0"]')]
+    .filter((el) => el.getClientRects().length);
+  const first = stops[0], last = stops[stops.length - 1];
+  if (!dialog.contains(e.target) || e.target === (e.shiftKey ? first : last)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first)?.focus();
+  }
+});
 
 /* Escape closes the topmost overlay and returns focus to its trigger. */
 document.addEventListener('keydown', (e) => {
@@ -1461,9 +1696,15 @@ function showOnboarding(step) {
     el.classList.toggle('is-active', on);
     el.hidden = !on;
   });
-  if (step === 2) setTimeout(() => $('#onboard-name').focus(), 40);
+  syncHeader();
+  $(step === 2 ? '#onboard-name' : '#onboard-start').focus();
 }
-function hideOnboarding() { $('#onboarding').classList.add('hidden'); }
+function hideOnboarding() {
+  $('#onboarding').classList.add('hidden');
+  syncHeader();
+  $('.nav .is-active').focus();
+  showNextOffer();
+}
 $('#onboard-start').addEventListener('click', () => showOnboarding(2));
 $('#onboard-name').addEventListener('input', () => $('#onboard-name').closest('.code-field').classList.remove('bad'));
 $('#onboard-back').addEventListener('click', () => showOnboarding(1));
@@ -1482,8 +1723,11 @@ $('#onboard-finish').addEventListener('click', async () => {
   const dest = $('#onboard-dest').title || $('#onboard-dest').textContent;
   // Each choice is saved on its own, so one refusal cannot skip the others,
   // and a name the engine refuses keeps setup open to fix it.
-  await setPref('nearbyOn', on);
-  if (dest && dest !== 'Downloads') await setPref('destDir', dest);
+  if (!await setPref('nearbyOn', on) ||
+      (dest && dest !== 'Downloads' && !await setPref('destDir', dest))) {
+    btn.disabled = false;
+    return;
+  }
   if (name) {
     try { await invoke('set_device_name', { name }); }
     catch (e) {
@@ -1495,12 +1739,10 @@ $('#onboard-finish').addEventListener('click', async () => {
       return;
     }
   }
-  await setPref('onboarded', true);
-  await loadPrefs();
+  if (!await setPref('onboarded', true)) { btn.disabled = false; return; }
   hideOnboarding();
   applyPrefsToUi();
-  nearby.on = PREFS.nearbyOn;
-  if (nearby.on) nearbyStart(); else { nearbySetSwitch(false); nearbyStatus('Sharing is off, this device is invisible.'); renderDevices(); }
+  changeNearby(PREFS.nearbyOn);
   btn.disabled = false;
 });
 
@@ -1524,44 +1766,56 @@ function applyPrefsToUi() {
 (async function init() {
   await loadPrefs();
   initNotifications();
-  try { DEFAULT_DEST = await invoke('default_dest_dir'); } catch (_) {}
+  const [dest, version, endpoint, name, fp] = await Promise.all(
+    ['default_dest_dir', 'app_version', 'my_endpoint_id', 'device_name', 'my_fingerprint']
+      .map((cmd) => invoke(cmd).catch(() => null))
+  );
+  DEFAULT_DEST = dest;
   applyPrefsToUi();
-  try {
-    const v = await invoke('app_version');
-    if (v) { $('#app-version').textContent = 'v' + v; $('#app-version-2').textContent = 'v' + v; }
-  } catch (_) {}
-  try {
-    const eid = await invoke('my_endpoint_id');
-    const el = $('#endpoint-id'); el.textContent = eid; el.title = eid;
-    setStatus('discovery up, direct capable', 'up');
-  } catch (_) {
-    $('#endpoint-id').textContent = HAS_TAURI ? '(starting…)' : '(preview — run inside the app)';
-    setStatus(HAS_TAURI ? 'starting…' : 'preview mode', '');
+  if (version) {
+    $('#app-version').textContent = 'v' + version;
+    $('#app-version-2').textContent = 'v' + version;
   }
-  try { const n = await invoke('device_name'); if (n) { $('#device-name').textContent = n; $('#set-device-name').textContent = n; } } catch (_) {}
-  try { const fp = await invoke('my_fingerprint'); if (fp) $('#set-fp').textContent = fp; } catch (_) {}
+  if (endpoint) {
+    $('#endpoint-id').textContent = endpoint;
+    $('#endpoint-id').title = endpoint;
+    setStatus('Ready to transfer', 'up');
+  } else {
+    $('#endpoint-id').textContent = HAS_TAURI ? '(unavailable)' : '(preview — run inside the app)';
+    $('#copy-id').disabled = true;
+    setStatus(HAS_TAURI ? 'Device unavailable' : 'Preview mode', 'warn');
+  }
+  if (name) { $('#device-name').textContent = name; $('#set-device-name').textContent = name; }
+  if (fp) $('#set-fp').textContent = fp;
 
   // First run owns the window until setup is finished.
-  if (!PREFS.onboarded) {
+  if (!HAS_TAURI) {
+    // The static webview is useful for layout review without the desktop shell.
+    nearby.on = false;
+    nearbySetSwitch(false);
+    nearbyStatus('Desktop app required');
+  } else if (!PREFS.onboarded) {
     $$('.onboard-ver').forEach((el) => { el.textContent = $('#app-version').textContent || ''; });
-    try { $('#onboard-name').value = await invoke('device_name'); } catch (_) {}
-    try { $('#onboard-fp').textContent = await invoke('my_fingerprint'); } catch (_) {}
+    $('#onboard-name').value = name || '';
+    $('#onboard-fp').textContent = fp || '—';
+    $('#onboard-nearby').setAttribute('aria-checked', String(PREFS.nearbyOn));
     $('#onboard-dest').textContent = PREFS.destDir || DEFAULT_DEST || 'Downloads';
     $('#onboard-dest').title = PREFS.destDir || DEFAULT_DEST || '';
     showOnboarding(1);
   } else {
-    nearby.on = PREFS.nearbyOn;
-    if (nearby.on) nearbyStart();
-    else { nearbySetSwitch(false); nearbyStatus('Sharing is off, this device is invisible.'); renderDevices(); }
+    changeNearby(PREFS.nearbyOn);
   }
   renderDevices();
   renderActivityLive();
-  loadHistory();
 
   // The tray panel hands work to the window that owns the pipelines.
   if (HAS_TAURI && TAURI.event && TAURI.event.listen) {
     TAURI.event.listen('tray-send', (ev) => { showPanel('send'); startSend(ev.payload); }).catch(() => {}); // a path or a list
     TAURI.event.listen('tray-code', (ev) => {
+      if (anyModalOpen()) {
+        toast({ title: 'Finish the open dialog first', sub: 'Paste the code again in Receive.', kind: 'warn' });
+        return;
+      }
       showPanel('receive');
       $('#recv-code-input').value = ev.payload;
       $('#recv-code-input').dispatchEvent(new Event('input'));

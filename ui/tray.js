@@ -38,42 +38,68 @@ function row(dir, name, meta, state, stateClass) {
 /* The main window owns transfer state; the panel mirrors it. The panel's page
    lives for the whole app run and is only shown and hidden, so the recent list
    is refreshed each time it is opened (focused or made visible). */
+function syncTraySize() {
+  $('.tray-win').classList.toggle('compact', !$('#tray-recent-section').hidden || !$('#tray-live-section').hidden);
+}
+let latestRefresh = 0;
 async function refresh() {
+  const request = ++latestRefresh;
   // In flight comes from the main window via a shared event; history is durable.
   let recent = [];
-  try { recent = await invoke('list_transfers'); } catch (_) {}
+  try { recent = await invoke('list_transfers'); } catch (_) { return; }
+  if (request !== latestRefresh) return;
   const rs = $('#tray-recent'), section = $('#tray-recent-section');
   rs.innerHTML = '';
-  const items = (recent || []).slice(0, 4);
+  const items = (recent || []).filter(t => t.status !== 'active').slice(0, 4);
   section.hidden = items.length === 0;
+  syncTraySize();
   items.forEach((t) => {
     const dir = (t.direction || '').toLowerCase() === 'send' ? 'send' : 'recv';
     const doneish = t.status === 'done';
     rs.appendChild(row(
       dir,
       t.name || 'transfer',
-      `${fmtBytes(t.total_bytes)}${t.dest ? ' · saved' : ''}`,
+      `${fmtBytes(t.total_bytes)}${doneish && t.dest ? ' · saved' : ''}`,
       doneish ? 'Done' : (t.status || ''),
       doneish ? 'ok' : '',
     ));
   });
 }
 
+const lightScheme = matchMedia('(prefers-color-scheme: light)');
+let theme = localStorage.getItem('dropwire-theme') || 'auto';
+function syncTheme() {
+  document.documentElement.dataset.theme = theme === 'auto' ? (lightScheme.matches ? 'light' : 'dark') : theme;
+}
+syncTheme();
+lightScheme.addEventListener?.('change', syncTheme);
+
 /* Live transfers are broadcast by the main window so both surfaces agree. */
 if (HAS_TAURI && TAURI.event && TAURI.event.listen) {
+  TAURI.event.listen('ui-theme', (ev) => { theme = ev.payload; syncTheme(); }).catch(() => {});
   TAURI.event.listen('live-transfers', (ev) => {
     const items = ev.payload || [];
     const list = $('#tray-live'), section = $('#tray-live-section');
-    list.innerHTML = '';
-    section.hidden = items.length === 0;
-    items.forEach((t) => {
-      list.appendChild(row(
-        t.dir === 'recv' ? 'recv' : 'send',
-        t.name,
-        t.meta,
-        t.state === 'transferring' ? Math.round((t.pct || 0) * 100) + '%' : (t.state || ''),
-        t.state === 'transferring' ? 'pct' : '',
-      ));
+    // Reuse stable rows for progress events. The panel stays alive while hidden.
+    if (items.length < list.children.length) refreshSoon();
+    section.hidden = !items.length;
+    syncTraySize();
+    while (list.children.length > items.length) list.lastElementChild.remove();
+    items.forEach((t, index) => {
+      const moving = t.state === 'transferring';
+      const state = moving ? Math.round((t.pct || 0) * 100) + '%' : t.state;
+      const dir = t.dir === 'recv' ? 'recv' : 'send';
+      const el = list.children[index];
+      if (!el || !el.querySelector('.js-dir').classList.contains(dir) || el.querySelector('.js-name').title !== t.name) {
+        const next = row(dir, t.name, t.meta, state, moving ? 'pct' : '');
+        if (el) el.replaceWith(next);
+        else list.append(next);
+      } else {
+        el.querySelector('.js-meta').textContent = t.meta || '';
+        const label = el.querySelector('.js-state');
+        label.textContent = state;
+        label.classList.toggle('pct', moving);
+      }
     });
   }).catch(() => {});
 }
@@ -119,7 +145,7 @@ document.addEventListener('keydown', (e) => {
   if (navigator.platform && /mac/i.test(navigator.platform)) $('#tray-paste-key').textContent = '⌘';
   try {
     await invoke('my_endpoint_id');
-    $('#tray-net').textContent = 'up';
+    $('#tray-net').textContent = 'Ready';
     $('#tray-net').className = 'pill direct';
   } catch (_) {
     $('#tray-net').textContent = 'starting';

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 408" fill="none">
+  <title>Dropwire file transfer</title>
+  <!-- Three pages in the MA palette. The cuts follow the slant of the mark. -->
+  <g transform="rotate(-19 236 212)">
+    <path d="M116 78H304L358 132V354H116Z" fill="#0A2042"/>
+    <path d="M131 98H208M131 109H193" stroke="#4778BF" stroke-width="3"/>
+  </g>
+  <g transform="rotate(-5 249 209)">
+    <path d="M128 57H312L371 116V348H128Z" fill="#90C1FF"/>
+    <path d="M145 77H219M145 88H195" stroke="#1667D9" stroke-width="3"/>
+  </g>
+  <g transform="rotate(10 282 202)">
+    <path d="M164 53H342L405 116V358H164Z" fill="#0A2042" opacity=".26"/>
+    <path d="M164 45H342L405 108V350H164Z" fill="#FFFDF4"/>
+    <path d="M342 45V108H405Z" fill="#B8D5FC"/>
+    <path d="M342 108H405V123Z" fill="#0A2042" opacity=".1"/>
+    <path d="M187 306H381" stroke="#A0B4CE" stroke-width="2"/>
+    <path d="M187 324H239M335 324H381" stroke="#0A2042" stroke-width="5"/>
+    <path d="M215 179H229L220 203H206ZM238 179H261L252 203H229Z" fill="#1667D9"/>
+    <path d="M270 179H321L290 148L308 130L369 191L308 252L290 234L321 203H261Z" fill="#0A2042"/>
+  </g>
+</svg>

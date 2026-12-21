@@ -4,7 +4,6 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dropwire</title>
-  <style>html{background:#0B0E13}</style>
   <link rel="stylesheet" href="app.css" />
 </head>
 <body class="tray-body">
@@ -12,35 +11,31 @@
        new, get out. Opens anchored to the tray icon, closes on blur. -->
   <div class="tray-win">
     <div class="tray-head">
-      <svg viewBox="0 0 64 64" width="16" height="16" aria-hidden="true">
-        <path d="M17 36h11l4-8 4 8h11" fill="none" stroke="#D2FF3A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="17" cy="36" r="6" fill="#D2FF3A"/><circle cx="47" cy="36" r="5" fill="#F2F5EF"/>
-      </svg>
+      <svg width="62" height="36" viewBox="0 0 62 36" fill="currentColor" class="ma" aria-hidden="true">
+          <path d="M0 32 12 4h8l2 13L32 4h8l-5 28h-8l2.6-14.8L18 32l-2.4-15L9 32ZM36.8 32 50 4h8l4 28h-8l-.5-4.6h-6L45.6 32Zm13.1-11.2h3L52 15Z" fill-rule="evenodd"/>
+        </svg>
       <span class="tray-name">Dropwire</span>
       <span class="grow"></span>
-      <span class="pill direct" id="tray-net">up</span>
+      <span class="pill direct" id="tray-net">Starting…</span>
     </div>
 
     <div class="tray-drop" id="tray-drop">
-      <svg viewBox="0 0 120 60" width="84" height="42" aria-hidden="true">
-        <path d="M16 34 H52 l8 -14 8 14 H104" fill="none" stroke="var(--wire-dim)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="16" cy="34" r="7" fill="var(--wire-dim)"/><circle cx="104" cy="34" r="6" fill="var(--text-faint)"/>
-        <circle class="drift" r="3" fill="var(--wire)" opacity=".7"/>
-      </svg>
-      <p class="tray-drop-title">Drop to send</p>
+      <p class="tray-drop-title">Drop to send<span>.</span></p>
       <p class="tray-drop-sub">or paste a code with <kbd id="tray-paste-key">Ctrl</kbd>+<kbd>V</kbd></p>
     </div>
 
-    <div class="tray-section" id="tray-live-section" hidden>
-      <p class="label">In flight</p>
-      <div id="tray-live" class="tray-rows"></div>
-    </div>
+    <div class="tray-scroll">
+      <div class="tray-section" id="tray-live-section" hidden>
+        <p class="label">In flight</p>
+        <div id="tray-live" class="tray-rows"></div>
+      </div>
 
-    <div class="tray-section" id="tray-recent-section" hidden>
-      <p class="label">Recent</p>
-      <div id="tray-recent" class="tray-rows"></div>
-    </div>
+      <div class="tray-section" id="tray-recent-section" hidden>
+        <p class="label">Recent</p>
+        <div id="tray-recent" class="tray-rows"></div>
+      </div>
 
+    </div>
     <div class="tray-foot">
       <button class="btn btn-block sm" id="tray-open">Open Dropwire</button>
     </div>

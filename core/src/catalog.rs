@@ -5,7 +5,7 @@
 //! after a crash/restart. Nothing here is ever sent anywhere.
 
 use std::collections::BTreeMap;
-use std::io::{self, Write};
+use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -112,7 +112,7 @@ impl Catalog {
         match catalog_entries(&bytes) {
             Some(raw) => {
                 for (key, value) in raw {
-                    match serde_json::from_value::<TransferRecord>(value.clone()) {
+                    match TransferRecord::deserialize(&value) {
                         Ok(rec) => {
                             cat.entries.insert(key, rec);
                         }
@@ -125,23 +125,20 @@ impl Catalog {
                     }
                 }
             }
-            None => {
-                let backup = backup_path(&path);
-                match std::fs::copy(&path, &backup) {
-                    Ok(_) => tracing::warn!(
-                        "{} is damaged; kept a copy at {} and started a new history",
-                        path.display(),
-                        backup.display()
-                    ),
-                    Err(e) => {
-                        tracing::warn!(
-                            "{} is damaged and could not be copied aside ({e}); leaving it untouched",
-                            path.display()
-                        );
-                        return cat;
-                    }
+            None => match preserve_damaged(&path, &bytes) {
+                Ok(backup) => tracing::warn!(
+                    "{} is damaged; kept a copy at {} and started a new history",
+                    path.display(),
+                    backup.display()
+                ),
+                Err(e) => {
+                    tracing::warn!(
+                        "{} is damaged and could not be copied aside ({e}); leaving it untouched",
+                        path.display()
+                    );
+                    return cat;
                 }
-            }
+            },
         }
         cat.path = path;
         cat
@@ -183,11 +180,16 @@ impl Catalog {
         let Some(new) = self.entries.get(&id.to_string()) else {
             return Vec::new();
         };
-        let takes_over = |old: &TransferRecord| match (&new.selected, &old.selected) {
+        let mut selected = None;
+        let mut takes_over = |old: &TransferRecord| match (&new.selected, &old.selected) {
             (None, _) => true,
             (Some(_), None) => false,
             (Some(now), Some(then)) => {
-                let now: std::collections::HashSet<_> = now.iter().collect();
+                let now = selected.get_or_insert_with(|| {
+                    now.iter()
+                        .copied()
+                        .collect::<std::collections::HashSet<_>>()
+                });
                 then.iter().all(|i| now.contains(i))
             }
         };
@@ -233,6 +235,11 @@ impl Catalog {
     /// One record, by its transfer id.
     pub fn get(&self, id: TransferId) -> Option<TransferRecord> {
         self.entries.get(&id.to_string()).cloned()
+    }
+
+    /// Borrow records without cloning source paths or sorting the history.
+    pub(crate) fn records(&self) -> impl Iterator<Item = &TransferRecord> + Clone {
+        self.entries.values()
     }
 
     /// All records, newest first.
@@ -313,24 +320,31 @@ impl Catalog {
         if self.path.as_os_str().is_empty() {
             return;
         }
-        let mut entries = self.unreadable.clone();
-        for (key, rec) in &self.entries {
-            if let Ok(value) = serde_json::to_value(rec) {
-                entries.insert(key.clone(), value);
-            }
+        // Serialize borrowed records directly. Large selections should not
+        // need a second JSON tree and a full formatted byte buffer per save.
+        #[derive(Serialize)]
+        struct Entries<'a> {
+            #[serde(flatten)]
+            unknown: &'a Map<String, Value>,
+            #[serde(flatten)]
+            records: &'a BTreeMap<String, TransferRecord>,
         }
-        let mut doc = Map::new();
-        doc.insert("entries".into(), Value::Object(entries));
-        let Ok(json) = serde_json::to_vec_pretty(&Value::Object(doc)) else {
-            return;
-        };
+        let doc = BTreeMap::from([(
+            "entries",
+            Entries {
+                unknown: &self.unreadable,
+                records: &self.entries,
+            },
+        )]);
         // Write a temporary file in full and flush it to disk before it
         // replaces the old one, so a crash or power cut mid-save leaves either
         // the old history or the new one, never half of a file.
         let tmp = self.path.with_extension("json.tmp");
-        let written = std::fs::File::create(&tmp).and_then(|mut f| {
-            f.write_all(&json)?;
-            f.sync_all()
+        let written = std::fs::File::create(&tmp).and_then(|f| {
+            let mut writer = BufWriter::new(f);
+            serde_json::to_writer(&mut writer, &doc)?;
+            writer.flush()?;
+            writer.get_ref().sync_all()
         });
         match written.and_then(|()| std::fs::rename(&tmp, &self.path)) {
             Ok(()) => {}
@@ -355,14 +369,23 @@ fn catalog_entries(bytes: &[u8]) -> Option<Map<String, Value>> {
     }
 }
 
-/// Where a damaged catalog is copied before a new one is started. An earlier
-/// copy is never replaced.
-fn backup_path(path: &Path) -> PathBuf {
-    let first = path.with_extension("json.bad");
-    if !first.exists() {
-        return first;
+/// Preserve exactly the bytes we read. Exclusive creation prevents two
+/// recoveries in the same second from overwriting an earlier backup.
+fn preserve_damaged(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
+    let mut backup = path.with_extension("json.bad");
+    loop {
+        match std::fs::File::create_new(&backup) {
+            Ok(mut file) => {
+                file.write_all(bytes)?;
+                file.sync_all()?;
+                return Ok(backup);
+            }
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                backup = path.with_extension(format!("json.{}.bad", uuid::Uuid::new_v4()));
+            }
+            Err(e) => return Err(e),
+        }
     }
-    path.with_extension(format!("json.{}.bad", now_secs()))
 }
 
 #[cfg(test)]
@@ -427,6 +450,8 @@ mod tests {
         // A second damaged file does not replace the first copy.
         cat.upsert(record("after"));
         std::fs::write(&path, b"not json").unwrap();
+        let _ = Catalog::load(path.clone());
+        std::fs::write(&path, b"third damaged file").unwrap();
         let _ = Catalog::load(path);
         assert_eq!(
             std::fs::read(&backup).unwrap(),
@@ -437,7 +462,7 @@ mod tests {
             .flatten()
             .filter(|e| e.file_name().to_string_lossy().ends_with(".bad"))
             .count();
-        assert_eq!(copies, 2);
+        assert_eq!(copies, 3);
     }
 
     #[test]

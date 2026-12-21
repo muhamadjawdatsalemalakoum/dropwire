@@ -629,14 +629,14 @@ async fn run_receive(
         seconds: started.elapsed().as_secs_f64(),
         renamed,
     };
-    let records = {
+    let released = {
         let mut cat = core.inner.catalog.lock().await;
         cat.set_status(id, Status::Done, Some(total));
-        cat.list()
+        store::releasable(cat.records(), id, &hash.to_string(), wanted.is_none())
     };
-    // Every file is saved, so the store's copy is no longer needed: neither this
-    // receive's nor one an earlier, unfinished attempt kept for a resume.
-    store::release_superseded(store, &records, &hash.to_string()).await;
+    for finished in released {
+        store::release_receive(store, finished).await;
+    }
     let _ = tx.send(Progress::Done { id, stats }).await;
     Ok(())
 }

@@ -1,5 +1,12 @@
 # Dropwire — Design System & Interaction Spec
 
+> **1.1.0** follows [akoum.me](https://akoum.me/). Follow the [MA identity rules](../branding/README.md).
+> Use the MA masthead, Inter, approved portrait and the blue and cream
+> palette in `ui/app.css`. The file illustration clears when transfers begin.
+> The header tabs, full-window drop target and compact tray are shown in the
+> [current screenshots](../README.md#in-the-app). The implementation in
+> [ui](../ui/) defines the current layout and behavior.
+>
 > Historical record: the June 2026 design spec. The shipped interface (0.3 and 1.0) is the fixed frameless
 > window with a `Send · Receive · Activity` switch described in the CHANGELOG; where this differs, the app is right.
 >

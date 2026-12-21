@@ -8,7 +8,9 @@ Dropwire is a free, open-source, peer-to-peer file transfer app for Windows, mac
 - Peer-to-peer: files go directly device-to-device, and devices find each other over the public Mainline DHT. n0's free public relay (from the team behind iroh) is a fallback only: it forwards encrypted bytes and cannot read or store files. The project runs no servers of its own
 - Works across the internet, not LAN-only
 - Open source: dual-licensed MIT OR Apache-2.0; audit, build, or fork it
-- Current version: 1.0.0, the first stable release (Tauri desktop app)
+- Current version: 1.1.0 (Tauri desktop app)
+- [Dropwire 1.1.0 release notes](https://akoum.me/blog/dropwire-1-1-release-notes)
+- [Desktop screenshots, downloads and FAQ](https://akoum.me/products/dropwire)
 
 ## How it works
 1. Pick a file, several files, or a folder (drag them in or browse)
@@ -22,7 +24,7 @@ Dropwire is a free, open-source, peer-to-peer file transfer app for Windows, mac
 - Direct vs relayed badge: live indicator of how the transfer is travelling
 - Resumable transfers; multiple transfers at once; take only the files you want
 - History stays on your device only, with a detail view per transfer: peer, code, route, timing, per-file breakdown, verified file list
-- A desktop app, not a web page in a window: one fixed frame that draws its own title bar on all three platforms, nothing scrolls out of view, nothing needs resizing
+- A desktop app, not a web page in a window: a resizable window with its own title bar on all three platforms
 - Tray: closing the window keeps Dropwire reachable; the tray icon reports state and its panel takes a dropped file or a pasted code, then opens the main window on it
 - Trusted devices: a device is remembered after a transfer with it completes and can optionally skip the consent step; trust grants nothing on its own, since they still confirm on their side and you still see the file list before anything is saved
 - Send text: send a snippet or the clipboard as a transfer, over the same encrypted path

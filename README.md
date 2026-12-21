@@ -7,7 +7,7 @@
 
 <br /><br />
 
-<img src="branding/promo.png" alt="Dropwire: send any file to anyone, directly. No accounts, no limits, end-to-end encrypted, free forever. Peer-to-peer, built on iroh." width="880" />
+<img src="branding/promo.png" alt="Dropwire and three overlapping file sheets. Send files directly between computers, end-to-end encrypted." width="880" />
 
 <br /><br />
 
@@ -19,7 +19,7 @@ resumable, and open source.
 
 ![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-3DA35D)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2C333D)
-![Built with iroh](https://img.shields.io/badge/built%20with-iroh-D2FF3A?labelColor=0E1116)
+![Built with iroh](https://img.shields.io/badge/built%20with-iroh-1667D9?labelColor=0A2042)
 ![Latest release](https://img.shields.io/github/v/release/muhamadjawdatsalemalakoum/dropwire?label=release&color=3DA35D)
 
 [**Download**](https://github.com/muhamadjawdatsalemalakoum/dropwire/releases) ·
@@ -31,36 +31,16 @@ resumable, and open source.
 
 ---
 
-> **Dropwire 1.0 is here.** The first stable release: send files and folders between
-> Windows, macOS and Linux, straight from one device to the other, end-to-end encrypted.
-> [**Download 1.0**](https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest) ·
-> [What's new](#whats-new-in-10) · [Full changelog](CHANGELOG.md)
+> [**Download Dropwire 1.1.0**](https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest) ·
+> [Release notes](https://akoum.me/blog/dropwire-1-1-release-notes) · [Full changelog](CHANGELOG.md)
 
-## What's new in 1.0
+## What's new in 1.1.0
 
-1.0 is the result of an end-to-end audit of every path a file takes: sending, receiving,
-nearby devices, the desktop shell and the release pipeline. Highlights:
-
-- **Many files, one code.** Pick or drop several files and folders and they all go under a
-  single code. Up to 100,000 files per transfer.
-- **Resume that really resumes.** A dropped connection keeps the receive resumable, Resume in
-  Activity downloads only what is missing, and it keeps the files you picked in the preview.
-- **Saving is safe by construction.** An existing file is never overwritten, one file that
-  cannot be written does not stop the rest, the folder is checked before anything downloads,
-  and received files no longer leave a second copy in the app's data folder.
-- **Errors in plain words.** A used code, a code cut off in a chat, an offline sender and a
-  full disk are told apart and explained, instead of one generic failure.
-- **Nearby, hardened.** Offers only from devices seen on your network, the device you tap is
-  the one asked, an offer can be taken back, and turning Nearby off stops browsing too.
-- **Security.** Received files carry the "downloaded from the internet" mark, file names are
-  cleaned of reserved names and hidden direction-override characters, both windows run under
-  a content security policy, and each code serves only its live send to its one device.
-- **A desktop app that behaves.** Start at login works, a second launch brings the running
-  window forward, the tray opens on the display you clicked, and quitting shuts down cleanly.
-- **Verifiable downloads.** Every installer ships with `SHA256SUMS` and a signed
-  build-provenance attestation.
-
-Everything, item by item, is in the [changelog](CHANGELOG.md#100---2026-11-09).
+- **Redesigned desktop and tray.** Drop files anywhere, choose a nearby device or share a code. Switch between Send, Receive and Activity with the keyboard.
+- **Large folders.** Browse 100 files per page, with up to 100,000 files per transfer. Selections carry over as you browse.
+- **Recovery.** Resume an interrupted download even after saving a different selection from the same shared folder.
+- **Nearby devices.** Incoming offers wait their turn. Dropwire remembers a device only after a successful transfer with it.
+- **Transfer controls.** Cancel a send while it starts, stop sharing after delivery and check which files were renamed on receipt.
 
 ## Install
 
@@ -112,9 +92,7 @@ your files through their servers with size caps and ads. Dropwire is the missing
   sharing.
 - **Several at once.** Run multiple sends and receives in parallel, each with its own
   live progress and a direct-vs-relayed badge.
-- **A desktop app, not a web page in a window.** One fixed frame that draws its own title
-  bar on all three platforms. Nothing scrolls out of view, nothing needs resizing, and one
-  thing is on screen at a time.
+- **Desktop controls.** Resize the window, switch themes and follow active transfers in the tray.
 - **Stays out of the way.** It lives in the tray, so closing the window keeps you reachable
   by the people you are already talking to. Devices you have transferred with are
   remembered, and can optionally skip the consent step. Trust never grants access on its
@@ -140,13 +118,14 @@ content is verified end-to-end with BLAKE3 so resume and integrity come for free
 
 ## In the app
 
-One fixed window with its own chrome on Windows, macOS, and Linux. Nothing scrolls out of
-view and nothing needs resizing. These are captures of the shipped interface at its real
-size, with sample transfers in it.
+**Dropwire 1.1.0** brings the MA mark, colors and typography of [akoum.me](https://akoum.me/) to the desktop. These
+screenshots show sample transfers. [Read the 1.1.0 release notes](https://akoum.me/blog/dropwire-1-1-release-notes).
 
 ### Send
 
-![Dropwire sending a folder: the one-time transfer code with its QR, the wire at 61 percent on a direct route, and nearby devices listed underneath](www/screenshots/app-send.png)
+![Dropwire's Send screen with file, folder and text actions](www/screenshots/app-send-idle.webp)
+
+![Dropwire sending a folder: the one-time transfer code with its QR, the wire at 61 percent on a direct route, and nearby devices listed underneath](www/screenshots/app-send.webp)
 
 Drop a file or a folder and you get a one-time code and a matching QR. The code is a field
 you copy, with the full value one click away, rather than a wall of characters that pushes
@@ -157,15 +136,16 @@ to tell apart.
 
 ### Receive
 
-![The verified preview: six file names and sizes, each with a checkbox, behind direct and verified-by-the-code badges](www/screenshots/app-preview.png)
+![The verified preview: six file names and sizes, each with a checkbox, behind direct and verified-by-the-code badges](www/screenshots/app-preview.webp)
 
 Paste the code and you see the real file list before anything is written: names, sizes, and
 count, committed by the transfer code so the sender cannot fake them. Untick what you do not
-want. Nothing is saved until you accept.
+want. For large transfers, use Previous and Next to move through the list.
+The top checkbox applies to all pages. Nothing is saved until you accept.
 
 ### Nearby devices
 
-![An incoming offer from a device called Loft-MBP, showing both pairing codes side by side to compare](www/screenshots/app-nearby-offer.png)
+![An incoming offer from a device called Loft-MBP, showing both pairing codes side by side to compare](www/screenshots/app-nearby-offer.webp)
 
 On the same network you can skip the code entirely. Both sides confirm, and each shows a
 pairing code you read aloud to check you are talking to the right machine. Turn sharing off
@@ -173,26 +153,33 @@ and the device stops advertising and refuses incoming requests.
 
 ### Activity
 
-![Activity: one transfer in flight at 61 percent, and four earlier ones marked done, interrupted, and failed](www/screenshots/app-activity.png)
+![Activity: one transfer in flight at 61 percent, and four earlier ones marked done, interrupted, and failed](www/screenshots/app-activity.webp)
 
-Everything in flight and everything earlier, in one place, with a live count on the tab.
+Activity lists live transfers and local history. The Activity tab shows the number in progress.
 An interrupted receive offers Resume, a send that never got through offers Retry.
 
-![The detail view for a finished send: status, size, source, start time, BLAKE3 verification, and the full file list](www/screenshots/app-detail.png)
+![The detail view for a finished send: status, size, source, start time, BLAKE3 verification, and the full file list](www/screenshots/app-detail.webp)
 
-Any row opens a detail view: the peer, the pairing code, the route, when it started, the
-per-file breakdown, and the verified file list.
+Open a row for details such as start time, progress and destination. When the
+sender is available, Dropwire can also show the verified file list.
 
 ### First run
 
-![The first-run welcome screen explaining what Dropwire is, with a single Set up this device button](www/screenshots/app-welcome.png)
+![The first-run welcome screen explaining what Dropwire is, with a single Set up this device button](www/screenshots/app-welcome.webp)
 
 Two screens: what Dropwire is, then name this device and choose whether to be visible.
 Nearby devices cannot see you until you finish.
 
+### About
+
+![The About screen with Muhamad J. Akoum’s official portrait, profile links, version and source code](www/screenshots/app-about.webp)
+
+Open About from the header or Settings. The app includes the MA logo, portrait and Inter font locally.
+Profile and source links open in your usual browser.
+
 ### Tray
 
-<img src="www/screenshots/app-tray.png" width="300" alt="The tray panel: a drop area, a recent list, and an Open Dropwire button" />
+<img src="www/screenshots/app-tray.webp" width="300" alt="The tray panel: a drop area, a recent list, and an Open Dropwire button" />
 
 A tray icon that reports state at a glance, and a small panel to see what is running, drop
 something new, or paste a code. Closing the window keeps Dropwire running so nearby devices
@@ -200,9 +187,9 @@ can still reach you.
 
 ### Settings, and a light theme
 
-![Settings: device name, pairing code, device ID, destination folder, nearby sharing, and trusted devices](www/screenshots/app-settings.png)
+![Settings: device name, pairing code, device ID, destination folder, nearby sharing, and trusted devices](www/screenshots/app-settings.webp)
 
-![Dropwire in its light theme](www/screenshots/app-light.png)
+![Dropwire in its light theme](www/screenshots/app-light.webp)
 
 
 ## Repository layout
