@@ -4,7 +4,6 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dropwire</title>
-  <style>html{background:#0B0E13}</style>
   <link rel="stylesheet" href="app.css" />
 </head>
 <body>
@@ -15,13 +14,24 @@
 
   <div class="win">
     <!-- ===================== TITLE BAR (frameless chrome) ===================== -->
-    <div class="titlebar" data-tauri-drag-region>
-      <svg class="tb-mark" viewBox="0 0 64 64" width="18" height="18" aria-hidden="true">
-        <path class="brand-wire" pathLength="1" d="M17 36h11l4-8 4 8h11" fill="none" stroke="#D2FF3A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="17" cy="36" r="6" fill="#D2FF3A"/><circle cx="47" cy="36" r="5" fill="#F2F5EF"/>
-      </svg>
-      <span class="tb-name" data-tauri-drag-region>Dropwire</span>
-      <span class="tb-spacer" data-tauri-drag-region></span>
+    <div class="titlebar on-blue" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region><svg width="62" height="36" viewBox="0 0 62 36" fill="currentColor" class="ma" aria-hidden="true">
+          <path d="M0 32 12 4h8l2 13L32 4h8l-5 28h-8l2.6-14.8L18 32l-2.4-15L9 32ZM36.8 32 50 4h8l4 28h-8l-.5-4.6h-6L45.6 32Zm13.1-11.2h3L52 15Z" fill-rule="evenodd"/>
+        </svg><span>Dropwire</span></div>
+      <div class="nav" role="tablist" aria-label="Dropwire">
+        <button class="seg-btn is-active" role="tab" aria-controls="panel-send" aria-selected="true" data-panel="send" id="tab-send">Send</button>
+        <button class="seg-btn" role="tab" aria-controls="panel-receive" aria-selected="false" tabindex="-1" data-panel="receive" id="tab-receive">Receive</button>
+        <button class="seg-btn" role="tab" aria-controls="panel-activity" aria-selected="false" tabindex="-1" data-panel="activity" id="tab-activity">Activity<span class="seg-badge hidden" id="activity-badge">0</span></button>
+        <button class="seg-btn" role="tab" aria-controls="panel-about" aria-selected="false" tabindex="-1" data-panel="about" id="tab-about">About</button>
+      </div>
+      <div class="utilities">
+        <button id="quick-theme" type="button" title="Switch color theme" aria-label="Switch color theme">
+          <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <circle cx="12" cy="12" r="9.5"/><path fill="currentColor" d="M12 2.5a9.5 9.5 0 0 0 0 19Z"/>
+          </svg>
+        </button>
+        <button id="open-settings" type="button" title="Settings (Ctrl+,)">Settings</button>
+      </div>
       <div class="tb-controls">
         <button class="tb-btn" id="win-min" type="button" aria-label="Minimize" title="Minimize">
           <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 6h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
@@ -35,87 +45,47 @@
       </div>
     </div>
 
-    <!-- ===================== TOOLBAR ===================== -->
-    <div class="toolbar">
-      <span class="identity" id="identity-chip" title="This device">
-        <span class="identity-dot" aria-hidden="true"></span>
-        <span class="identity-name" id="device-name">This device</span>
-      </span>
-
-      <div class="seg" role="tablist" aria-label="Sections">
-        <button class="seg-btn is-active" role="tab" aria-selected="true" data-panel="send" id="tab-send">
-          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Send
-        </button>
-        <button class="seg-btn" role="tab" aria-selected="false" data-panel="receive" id="tab-receive">
-          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Receive
-        </button>
-        <button class="seg-btn" role="tab" aria-selected="false" data-panel="activity" id="tab-activity">
-          Activity<span class="seg-badge hidden" id="activity-badge">0</span>
-        </button>
-      </div>
-
-      <span class="toolbar-right">
-        <button class="chip-btn" id="open-settings" type="button" title="Settings (Ctrl+,)">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Settings
-        </button>
-      </span>
-    </div>
-
-    <!-- ===================== STAGE ===================== -->
     <main class="stage">
-
+      <h1 id="page-title" class="sr-only">Send</h1>
       <!-- ---------- SEND ---------- -->
       <section class="panel surface is-active" id="panel-send" role="tabpanel" aria-labelledby="tab-send">
         <!-- drop area: hero when idle, slim bar once something is in flight -->
         <div class="drop" id="send-pick">
           <div class="drop-hero">
-            <svg class="drop-glyph" viewBox="0 0 120 60" width="128" height="64" aria-hidden="true">
-              <path d="M16 34 H52 l8 -14 8 14 H104" fill="none" stroke="var(--wire-dim)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle cx="16" cy="34" r="7" fill="var(--wire-dim)"/><circle cx="104" cy="34" r="6" fill="var(--text-faint)"/>
-              <circle class="drift" r="3" fill="var(--wire)" opacity=".7"/>
-            </svg>
-            <p class="drop-title">Drop files or a folder here</p>
-            <p class="drop-sub">No size limit. Nothing is uploaded anywhere.</p>
+            <p class="micro"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>End-to-end encrypted</p>
+            <h2 class="drop-title display">Send files<span>.</span></h2>
+            <p class="drop-sub">Drop files or folders anywhere in this window.</p>
             <div class="drop-actions">
-              <button class="btn" id="pick-file">Choose files</button>
-              <button class="btn-ghost" id="pick-folder">Choose a folder</button>
-              <button class="btn-quiet" data-send-text type="button">
-                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 10h8M8 14h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Send text
-              </button>
+              <button class="btn" id="pick-file">Choose files <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></button>
+              <button class="btn-ghost" id="pick-folder">Choose folder</button>
+              <button class="btn-quiet" data-send-text type="button">Send text <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></button>
             </div>
-            <p class="drop-foot">Both devices stay in control: nothing sends until the other side accepts.</p>
           </div>
           <div class="drop-bar">
-            <svg class="drop-bar-glyph" viewBox="0 0 120 60" width="34" height="18" aria-hidden="true">
-              <path d="M16 34 H52 l8 -14 8 14 H104" fill="none" stroke="var(--wire-dim)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle cx="16" cy="34" r="8" fill="var(--wire-dim)"/><circle cx="104" cy="34" r="7" fill="var(--text-faint)"/>
-            </svg>
-            <span class="drop-bar-text">Drop more here to start another transfer</span>
+            <h2>Send</h2>
             <span class="grow"></span>
             <button class="btn sm" id="pick-file-2">Choose files</button>
             <button class="btn-ghost sm" id="pick-folder-2">Folder</button>
+            <button class="btn-quiet sm" data-send-text>Send text</button>
           </div>
         </div>
 
         <div id="send-list" class="cards"></div>
 
-        <!-- nearby: part of the same surface, hairline separated -->
+        <!-- Nearby stays reachable during transfers. -->
         <div class="nearby" id="nearby-panel">
           <div class="nearby-head">
             <span class="nearby-title">
-              <span class="radar" id="nearby-radar" aria-hidden="true"><i></i><b></b></span>
-              <span class="label">Nearby devices</span>
-              <span class="hint" id="nearby-status" aria-live="polite">Looking on this network…</span>
+              <h2>Nearby devices</h2>
             </span>
             <span class="nearby-vis">
-              <span class="hint">Visible to this network</span>
+              <span class="hint" id="nearby-status" aria-live="polite">Looking on this network…</span>
               <button class="switch" id="nearby-toggle" type="button" role="switch" aria-checked="true" aria-label="Nearby sharing" title="Nearby sharing">
                 <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
               </button>
             </span>
           </div>
           <div id="nearby-devices" class="device-list" role="list" aria-label="Devices found on this network"></div>
-          <p class="nearby-foot hint">Both devices confirm before anything sends. With sharing off, this device is invisible.</p>
         </div>
       </section>
 
@@ -123,38 +93,44 @@
       <section class="panel surface" id="panel-receive" role="tabpanel" aria-labelledby="tab-receive" hidden>
         <div class="recv-entry" id="recv-pick">
           <div class="recv-entry-hero">
-            <h2 class="entry-title">Paste the code you were given</h2>
-            <p class="entry-sub">You will see the file names and sizes before anything downloads, and nothing is saved until you accept.</p>
-            <div class="code-field">
-              <svg class="code-field-glyph" viewBox="0 0 40 24" aria-hidden="true"><path d="M6 12 H34" stroke="var(--wire-dim)" stroke-width="3" stroke-linecap="round"/><circle cx="6" cy="12" r="4" fill="var(--wire-dim)"/><circle cx="34" cy="12" r="3.5" fill="var(--text-faint)"/></svg>
-              <input id="recv-code-input" type="text" spellcheck="false" autocomplete="off" placeholder="blob…" aria-label="Transfer code" />
-              <button class="btn-quiet sm" id="recv-paste" type="button">Paste</button>
+            <div class="form-intro">
+              <p class="micro">One-time code</p>
+              <h2 class="entry-title display">Receive files<span>.</span></h2>
+              <p class="entry-sub">Paste a code to see what’s inside. You choose which files to save.</p>
             </div>
-            <p class="error" id="recv-error" aria-live="assertive"></p>
-            <div class="dest-row">
-              <span class="dest-label">
-                <span class="label">Save to</span>
-                <span class="dest-path" id="recv-dest-label" title="">Downloads</span>
-              </span>
-              <button class="btn-ghost sm" id="pick-dest" type="button">Change…</button>
+            <div class="receive-copy">
+              <label class="label" for="recv-code-input">Transfer code</label>
+              <div class="code-field">
+                <input id="recv-code-input" type="text" spellcheck="false" autocomplete="off" placeholder="Paste a code starting with blob…" aria-label="Transfer code" />
+                <button class="btn-quiet sm" id="recv-paste" type="button">Paste</button>
+              </div>
+              <div class="dest-row">
+                <span class="dest-label">
+                  <span class="label">Save to</span>
+                  <span class="dest-path" id="recv-dest-label" title="">Downloads</span>
+                </span>
+                <button class="btn-ghost sm" id="pick-dest" type="button">Change…</button>
+              </div>
+              <button class="btn btn-lg" id="recv-start" disabled>Preview files</button>
+              <p class="entry-foot">Nearby requests appear automatically when sharing is on.</p>
             </div>
-            <button class="btn btn-lg" id="recv-start" disabled>Receive</button>
-            <p class="entry-foot">Someone on your network sending to you? You do not need a code, they will appear as a request here.</p>
           </div>
           <div class="recv-bar">
-            <span class="recv-bar-text">Paste another code to receive from someone else</span>
+            <span class="recv-bar-text">Another transfer</span>
             <div class="code-field sm">
-              <input id="recv-code-input-2" type="text" spellcheck="false" autocomplete="off" placeholder="blob…" aria-label="Transfer code" />
+              <input id="recv-code-input-2" type="text" spellcheck="false" autocomplete="off" placeholder="Paste a code starting with blob…" aria-label="Transfer code" />
             </div>
-            <button class="btn sm" id="recv-start-2">Receive</button>
+            <button class="btn sm" id="recv-start-2" disabled>Preview files</button>
           </div>
         </div>
 
+        <p class="error" id="recv-error" aria-live="assertive"></p>
         <div id="recv-list" class="cards"></div>
       </section>
 
       <!-- ---------- ACTIVITY ---------- -->
       <section class="panel surface" id="panel-activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
+        <h2 class="display">Activity<span>.</span></h2>
         <div class="act-scroll">
           <div class="act-section" id="act-live-section" hidden>
             <div class="act-head">
@@ -171,42 +147,60 @@
               <button class="btn-quiet sm" id="clear-history" type="button">Clear history</button>
             </div>
             <div id="history-list" class="act-rows"></div>
+            <button id="more-history" class="btn-quiet sm" hidden>Show more</button>
           </div>
           <div class="act-empty" id="act-empty">
-            <svg class="drop-glyph" viewBox="0 0 120 60" width="112" height="56" aria-hidden="true">
-              <path d="M16 34 H52 l8 -14 8 14 H104" fill="none" stroke="var(--wire-dim)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle cx="16" cy="34" r="7" fill="var(--wire-dim)"/><circle cx="104" cy="34" r="6" fill="var(--text-faint)"/>
-              <circle class="drift" r="3" fill="var(--wire)" opacity=".7"/>
-            </svg>
+            <div class="feature-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg></div>
             <p class="act-empty-title">No transfers yet</p>
-            <p class="act-empty-sub">Anything you send or receive shows up here, and stays on this device only. Nothing is ever uploaded to a server.</p>
+            <p class="act-empty-sub">Your transfers will appear here. History stays on this device.</p>
             <div class="drop-actions">
-              <button class="btn" data-goto="send">Send something</button>
+              <button class="btn" data-goto="send">Send files</button>
               <button class="btn-ghost" data-goto="receive">Paste a code</button>
             </div>
           </div>
         </div>
       </section>
+      <section class="panel" id="panel-about" role="tabpanel" aria-labelledby="tab-about" hidden>
+        <div class="profile">
+          <img src="portrait-ma.webp" width="384" height="384" alt="Muhamad J. Akoum" draggable="false" />
+          <div>
+            <p class="micro">Creator of Dropwire · Beirut, Lebanon</p>
+            <h2 class="display">Muhamad<br />J. Akoum<span>.</span></h2>
+            <p>I build software at Second Brain Factory, write about AI and make music as <a class="js-ext" href="#" data-url="https://akoum.me/#music">Ancient Prayers</a>.</p>
+            <div class="links">
+              <a class="js-ext" href="#" data-url="https://akoum.me/">akoum.me <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+              <a class="js-ext" href="#" data-url="https://github.com/muhamadjawdatsalemalakoum">GitHub <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+              <a class="js-ext" href="#" data-url="https://www.linkedin.com/in/akoum/">LinkedIn <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+            </div>
+          </div>
+        </div>
+        <div class="colophon">
+          <div>
+            <h3>Dropwire <span id="app-version-2"></span></h3>
+            <p>Free and open source. Built on iroh. No accounts or tracking.</p>
+          </div>
+          <div class="links">
+            <a class="js-ext" href="#" data-url="https://akoum.me/products/dropwire">Product page <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+            <a class="js-ext" href="#" data-url="https://github.com/muhamadjawdatsalemalakoum/dropwire">Source code <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+          </div>
+        </div>
+      </section>
     </main>
-
-    <!-- ===================== STATUS BAR ===================== -->
-    <div class="statusbar">
-      <span class="status-left"><span class="status-dot" id="status-dot" aria-hidden="true"></span><span id="status-text">starting…</span></span>
-      <span class="status-right app-credit">
-        <span>by Muhamad J. Akoum</span>
-        <a class="js-ext" data-url="https://github.com/muhamadjawdatsalemalakoum/dropwire" href="#" title="Source on GitHub" aria-label="Source on GitHub">
-          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.3 9.3 0 0 1 2.5-.34c.85 0 1.71.12 2.5.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.04 10.04 0 0 0 22 12.25C22 6.58 17.52 2 12 2z" fill="currentColor"/></svg>
-        </a>
-        <span id="app-version"></span>
+    <footer class="statusbar">
+      <span class="status-left"><span class="status-dot" id="status-dot" aria-hidden="true"></span><span id="status-text">Starting…</span></span>
+      <span class="identity" id="identity-chip" title="This device">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q0-1 1-1h16q1 0 1 1v11H3zM2 19h20"/></svg>
+        <span id="device-name">This device</span>
       </span>
-    </div>
+      <button data-goto="about" class="credit">Muhamad J. Akoum <span id="app-version"></span></button>
+    </footer>
   </div>
 
   <!-- ===== send card ===== -->
   <template id="tpl-send">
     <div class="xfer">
       <div class="xfer-head">
-        <span class="label">Share this code, it works once</span>
+        <span class="label js-heading">Preparing transfer</span>
         <span class="grow"></span>
         <span class="mono xfer-meta js-meta"></span>
       </div>
@@ -226,7 +220,7 @@
             <span class="js-status" aria-live="polite">Preparing…</span>
           </div>
         </div>
-        <div class="qr-block">
+        <div class="qr-block" hidden>
           <div class="qr js-qr"></div>
           <p class="hint">Scan to receive</p>
         </div>
@@ -333,7 +327,7 @@
       </div>
       <div class="offer-verify">
         <p class="label">Verify it is really them</p>
-        <p class="hint">Ask them to read their pairing code aloud, then compare:</p>
+        <p class="hint">Compare these codes aloud before accepting.</p>
         <div class="verify-grid">
           <div class="verify-box"><span class="label xs">Their code</span><code class="mono" id="offer-fp">··· ··· ··· ···</code></div>
           <div class="verify-box"><span class="label xs">Yours</span><code class="mono" id="offer-my-fp">··· ··· ··· ···</code></div>
@@ -364,6 +358,11 @@
         <span class="mono hint" id="preview-seltotal"></span>
       </div>
       <ul class="file-list" id="preview-files" aria-label="Files in this transfer"></ul>
+      <div class="pager" id="preview-pages" hidden>
+        <button class="btn-ghost sm" id="preview-prev">Previous</button>
+        <span class="hint" id="preview-page" aria-live="polite"></span>
+        <button class="btn-ghost sm" id="preview-next">Next</button>
+      </div>
       <p class="sheet-note" id="preview-note">Nothing is saved until you accept. Untick anything you do not want, only what you choose is transferred.</p>
       <div class="sheet-actions">
         <span class="grow"></span>
@@ -404,7 +403,7 @@
           <span class="set-v"><span class="val" id="default-folder-label">Downloads</span><button class="btn-ghost sm" id="change-folder">Change…</button></span>
         </div>
         <div class="set-row">
-          <span class="set-k"><span class="set-t">Nearby sharing</span><span class="set-d">Off means invisible: no advertising, no incoming requests</span></span>
+          <span class="set-k"><span class="set-t">Nearby sharing</span><span class="set-d">Turn off to stop advertising and receiving requests</span></span>
           <span class="set-v">
             <button class="switch" id="nearby-toggle-2" type="button" role="switch" aria-checked="true" aria-label="Nearby sharing">
               <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
@@ -452,15 +451,7 @@
           </span>
         </div>
 
-        <p class="label section">About</p>
-        <div class="set-row">
-          <span class="set-k"><span class="set-t">Connection</span></span>
-          <span class="set-v"><span class="val">Serverless, public DHT, free relay only as fallback. No account, no tracking.</span></span>
-        </div>
-        <div class="set-row">
-          <span class="set-k"><span class="set-t">Dropwire</span></span>
-          <span class="set-v"><span class="val"><span id="app-version-2"></span> · free &amp; open source · built on iroh · <a class="js-ext" data-url="https://github.com/muhamadjawdatsalemalakoum/dropwire" href="#">source</a> · by <a class="js-ext" data-url="https://www.linkedin.com/in/akoum/" href="#">Muhamad J. Akoum</a></span></span>
-        </div>
+        <button class="btn-quiet" id="settings-about">About Dropwire <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></button>
       </div>
     </div>
   </div>
@@ -530,7 +521,7 @@
           <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
         </button>
       </div>
-      <p class="sheet-sub">Goes over the same encrypted wire, as a single file.</p>
+      <p class="sheet-sub">Dropwire sends your text as one encrypted file.</p>
       <textarea id="text-body" class="text-area mono" spellcheck="false" aria-label="Text to send" placeholder="Paste or type anything&hellip;"></textarea>
       <div class="text-foot">
         <button class="btn-quiet sm" id="text-clipboard" type="button">Use clipboard contents</button>
@@ -546,53 +537,35 @@
   </div>
 
   <!-- ===== A1 / A2: first-run setup ===== -->
-  <div id="onboarding" class="onboard hidden">
+  <div id="onboarding" class="onboard hidden" role="dialog" aria-modal="true" aria-label="Set up Dropwire">
     <section class="onboard-step is-active" id="onboard-1">
-      <div class="onboard-inner">
-        <div class="onboard-brand">
-          <svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true">
-            <path class="brand-wire" pathLength="1" d="M17 36h11l4-8 4 8h11" fill="none" stroke="#D2FF3A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="17" cy="36" r="6" fill="#D2FF3A"/><circle cx="47" cy="36" r="5" fill="#F2F5EF"/>
-          </svg>
-          <span class="onboard-word">Dropwire</span>
+      <div class="welcome">
+        <div class="welcome-copy">
+          <p class="micro">By Muhamad J. Akoum</p>
+          <h1 class="display">Dropwire<span>.</span></h1>
+          <p class="onboard-lede">Send a folder straight to another computer. They pick what to keep. No account needed.</p>
+          <button class="btn btn-lg" id="onboard-start">Set up this device <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></button>
+          <p class="hint">Free and open source &middot; <span class="onboard-ver"></span></p>
         </div>
-        <h1 class="onboard-title">A private wire between your devices.</h1>
-        <p class="onboard-lede">Send any file to anyone, directly. No account, no size limit, nothing stored on a server, and nobody in the middle can read a byte.</p>
-        <div class="onboard-points">
-          <div class="onboard-point">
-            <p class="onboard-point-t">Device to device</p>
-            <p class="onboard-point-d">Direct when possible; an encrypted relay only as fallback.</p>
-          </div>
-          <div class="onboard-point">
-            <p class="onboard-point-t">They see it first</p>
-            <p class="onboard-point-d">Names, sizes and count, approved before a byte moves.</p>
-          </div>
-          <div class="onboard-point">
-            <p class="onboard-point-t">Resumable</p>
-            <p class="onboard-point-d">A dropped connection re-sends only the missing pieces.</p>
-          </div>
-        </div>
-        <div class="onboard-actions">
-          <button class="btn btn-lg" id="onboard-start">Set up this device</button>
-          <p class="hint">Takes one screen. Nothing to sign up for.</p>
-        </div>
-        <p class="onboard-foot hint">free &middot; open source &middot; MIT / Apache-2.0 &middot; <span class="onboard-ver"></span></p>
       </div>
     </section>
 
     <section class="onboard-step" id="onboard-2" hidden>
-      <div class="onboard-inner narrow">
-        <p class="label">Step 2 of 2</p>
-        <h1 class="onboard-title sm">Name this device</h1>
-        <p class="onboard-lede">People on your network see this name when you appear as a nearby device. It never leaves your machine otherwise.</p>
+      <div class="form-intro">
+        <p class="micro">Device setup</p>
+        <h1 class="display">Name this device<span>.</span></h1>
+        <p class="onboard-lede">This is the name people see when you share nearby.</p>
 
+      </div>
+      <div class="onboard-inner">
+        <label class="label" for="onboard-name">Device name</label>
         <div class="code-field name-field">
           <input id="onboard-name" type="text" spellcheck="false" autocomplete="off" aria-label="Device name" maxlength="40" />
         </div>
-        <p class="hint onboard-fp">Your pairing code, read it aloud to check you are talking to the right device: <code class="mono strong" id="onboard-fp">&mdash;</code></p>
+        <p class="hint onboard-fp">Read your pairing code aloud to verify this device. <code class="mono strong" id="onboard-fp">&mdash;</code></p>
 
         <div class="set-row">
-          <span class="set-k"><span class="set-t">Nearby sharing</span><span class="set-d">Devices on this network can see this one and offer files. Both sides confirm every transfer. Turn it off and you are invisible: no advertising, no incoming requests.</span></span>
+          <span class="set-k"><span class="set-t">Nearby sharing</span><span class="set-d">Let devices on this network find you and offer files. You still choose what to accept.</span></span>
           <span class="set-v">
             <button class="switch" id="onboard-nearby" type="button" role="switch" aria-checked="true" aria-label="Nearby sharing">
               <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
@@ -608,7 +581,7 @@
           <button class="btn-quiet" id="onboard-back">Back</button>
           <button class="btn btn-lg" id="onboard-finish">Start using Dropwire</button>
         </div>
-        <p class="onboard-foot hint">nothing has touched the network yet &middot; <span class="onboard-ver"></span></p>
+        <p class="onboard-foot hint">Dropwire &middot; <span class="onboard-ver"></span></p>
       </div>
     </section>
   </div>

@@ -54,6 +54,9 @@ async fn receive_record_keeps_ticket_and_dest() {
     let (_rid, mut rs) = receiver.receive(ticket.clone(), out.clone()).await.unwrap();
     wait_done(&mut rs).await;
 
+    // Read it back through the on-disk catalog, not just the in-memory map.
+    receiver.shutdown().await.unwrap();
+    let receiver = local_core(recv_data.path()).await;
     let recs = receiver.transfers().await;
     let rec = recs
         .iter()

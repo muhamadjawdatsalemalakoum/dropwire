@@ -1,39 +1,33 @@
-/* =========================================================================
-   Dropwire: landing site styles
-   Vanilla CSS, no build step. Responsive, light + dark, accessible.
-
-   PALETTE: Brand accent is "Live Wire"
-   lime (#C6F032 light / #D2FF3A dark) on "Wire Black" #0E1116, with faintly
-   warm-green neutrals. Lime is a *fill* color: text on it is always Wire
-   Black ink (--accent-contrast), never white (lime + white fails contrast).
-   ========================================================================= */
-
-/* ---------------------------- Design tokens ---------------------------- */
+/* Dropwire shares the MA palette and Inter with akoum.me. */
+@font-face {
+  font-family: Inter;
+  src: url("inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
 :root {
-  /* Brand accent: "Live Wire" lime. Lime is a FILL color:
-     text/icons on top are always Wire Black ink (--accent-contrast). */
-  --accent: #c6f032;
-  --accent-strong: #a8d616;
-  --accent-soft: #eef7c9;
-  --accent-contrast: #0e1116;
-  --link: #4f6b00;
+  --accent: #145abc;
+  --accent-strong: #104990;
+  --accent-soft: #e3efff;
+  --accent-contrast: #fff;
+  --link: #145abc;
 
-  /* Light theme surfaces + ink (faint warm-green undertone) */
-  --bg: #f7f9f5;
+  /* Light theme */
+  --bg: #f8faff;
   --bg-elevated: #ffffff;
-  --bg-muted: #ecefea;
-  --surface-border: #dde2d8;
-  --ink: #0e1116;
-  --ink-soft: #5b6470;
-  --ink-faint: #62696f;
+  --bg-muted: #eff4fc;
+  --surface-border: #cbd6e6;
+  --ink: #07162c;
+  --ink-soft: #465976;
+  --ink-faint: #536681;
 
-  --ring: rgba(168, 214, 22, 0.45);
+  --ring: rgba(20, 90, 188, 0.45);
   --shadow-sm: 0 1px 2px rgba(28, 29, 34, 0.06), 0 1px 3px rgba(28, 29, 34, 0.05);
   --shadow-md: 0 6px 20px rgba(28, 29, 34, 0.08), 0 2px 6px rgba(28, 29, 34, 0.05);
   --shadow-lg: 0 18px 50px rgba(28, 29, 34, 0.12);
 
   /* Type + layout */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
     Arial, "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono",
     Menlo, Consolas, monospace;
@@ -49,21 +43,21 @@
 /* Dark theme, applied via prefers-color-scheme OR explicit data-theme */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --accent: #d2ff3a;
-    --accent-strong: #b6e830;
-    --accent-soft: #21280a;
-    --accent-contrast: #0e1116;
+    --accent: #8ccaff;
+    --accent-strong: #b5dcff;
+    --accent-soft: #193858;
+    --accent-contrast: #07162c;
     --link: var(--accent);
 
-    --bg: #0e1116;
-    --bg-elevated: #171b22;
-    --bg-muted: #21262f;
-    --surface-border: #2c333d;
-    --ink: #f2f5ef;
-    --ink-soft: #9ba6b2;
-    --ink-faint: #8b95a1;
+    --bg: #07162c;
+    --bg-elevated: #112342;
+    --bg-muted: #182e4e;
+    --surface-border: #354666;
+    --ink: #fffdf4;
+    --ink-soft: #c0cee2;
+    --ink-faint: #a6b8d1;
 
-    --ring: rgba(210, 255, 58, 0.45);
+    --ring: rgba(140, 202, 255, 0.45);
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
     --shadow-lg: 0 22px 60px rgba(0, 0, 0, 0.55);
@@ -72,21 +66,21 @@
 
 /* Explicit dark toggle (overrides everything) */
 :root[data-theme="dark"] {
-  --accent: #d2ff3a;
-  --accent-strong: #b6e830;
-  --accent-soft: #21280a;
-  --accent-contrast: #0e1116;
+  --accent: #8ccaff;
+  --accent-strong: #b5dcff;
+  --accent-soft: #193858;
+  --accent-contrast: #07162c;
   --link: var(--accent);
 
-  --bg: #0e1116;
-  --bg-elevated: #171b22;
-  --bg-muted: #21262f;
-  --surface-border: #2c333d;
-  --ink: #f2f5ef;
-  --ink-soft: #9ba6b2;
-  --ink-faint: #8b95a1;
+  --bg: #07162c;
+  --bg-elevated: #112342;
+  --bg-muted: #182e4e;
+  --surface-border: #354666;
+  --ink: #fffdf4;
+  --ink-soft: #c0cee2;
+  --ink-faint: #a6b8d1;
 
-  --ring: rgba(210, 255, 58, 0.45);
+  --ring: rgba(140, 202, 255, 0.45);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 22px 60px rgba(0, 0, 0, 0.55);
@@ -107,7 +101,6 @@ html {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-  .packet { animation: none !important; opacity: 0; }
 }
 
 body {
@@ -296,214 +289,26 @@ img, svg { max-width: 100%; }
 
 /* ------------------------------- Hero --------------------------------- */
 .hero {
-  position: relative;
-  padding-top: clamp(3rem, 8vw, 5.5rem);
-  padding-bottom: clamp(2.5rem, 6vw, 4rem);
-  overflow: hidden;
+  background: #1667d9;
+  color: white;
+  padding: clamp(4rem, 8vw, 9rem) 0;
 }
-.hero::before {
-  /* subtle single ambient glow, restrained, not gradient-overload */
-  content: "";
-  position: absolute;
-  inset: -20% 0 auto 0;
-  height: 420px;
-  background: radial-gradient(
-    60% 70% at 50% 0%,
-    color-mix(in srgb, var(--accent) 16%, transparent),
-    transparent 70%
-  );
-  pointer-events: none;
-  z-index: 0;
-}
-.hero-inner {
-  position: relative;
-  z-index: 1;
-  text-align: center;
-  max-width: 760px;
-}
-
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--ink-soft);
-  background: var(--bg-elevated);
-  border: 1px solid var(--surface-border);
-  padding: 0.4rem 0.9rem;
-  border-radius: 999px;
-  box-shadow: var(--shadow-sm);
-  margin-bottom: 1.5rem;
-}
-.eyebrow a {
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-underline-offset: 3px;
-}
-.eyebrow .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
-}
-
-#hero-title {
-  font-size: clamp(2.3rem, 6.5vw, 4rem);
-  margin-bottom: 1.1rem;
-}
-.accent-text { color: var(--link); }
-
-.subhead {
-  font-size: clamp(1.05rem, 2.4vw, 1.3rem);
-  color: var(--ink-soft);
-  max-width: 620px;
-  margin: 0 auto 2rem;
-}
-
-.cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.9rem;
-  justify-content: center;
-}
-.cta-note {
-  margin-top: 1.1rem;
-  font-size: 0.95rem;
-  color: var(--ink-faint);
-}
-.cta-note a { color: var(--ink-soft); text-decoration: underline; }
-.cta-note a:hover { color: var(--link); }
-
-/* Hero transfer illustration */
-.hero-figure {
-  position: relative;
-  z-index: 1;
-  margin-top: clamp(2.5rem, 6vw, 4rem);
-}
-.transfer-card {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: clamp(0.75rem, 3vw, 2rem);
-  max-width: 880px;
-  margin-inline: auto;
-  background: var(--bg-elevated);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  padding: clamp(1.25rem, 4vw, 2.25rem);
-}
-.device { min-width: 0; }
-.device-label {
-  display: block;
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ink-faint);
-  margin-bottom: 0.6rem;
-  font-weight: 600;
-}
-.file-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: var(--bg-muted);
-  border: 1px solid var(--surface-border);
-  border-radius: 10px;
-  padding: 0.55rem 0.8rem;
-  font-size: 0.92rem;
-  color: var(--ink);
-  max-width: 100%;
-}
-.file-chip svg { color: var(--accent-strong); flex: none; }
-.code-pill {
-  margin-top: 0.7rem;
-  font-size: 0.85rem;
-  color: var(--ink-soft);
-}
-.code-pill strong {
-  font-family: var(--font-mono);
-  color: var(--link);
-  letter-spacing: 0.01em;
-}
-
-.wire {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 120px;
-}
-.badge {
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 0.25rem 0.6rem;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-.badge-direct {
-  background: var(--accent-soft);
-  color: var(--link);
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-}
-.wire-track {
-  position: relative;
-  width: 100%;
-  height: 24px;
-}
-.wire-line {
-  display: block;
-  width: 100%;
-  height: 24px;
-}
-.wire-line line {
-  stroke: var(--surface-border);
-  stroke-width: 3;
-  stroke-dasharray: 6 7;
-  stroke-linecap: round;
-}
-.packet {
-  position: absolute;
-  top: 50%;
-  left: 2%;
-  transform: translate(-50%, -50%);
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent);
-  animation: packet-move 2.4s ease-in-out infinite;
-}
-@keyframes packet-move {
-  0%   { left: 2%;  opacity: 0; }
-  15%  { opacity: 1; }
-  85%  { opacity: 1; }
-  100% { left: 92%; opacity: 0; }
-}
-
-.progress-mock { margin-top: 0.2rem; }
-.progress-bar {
-  height: 10px;
-  border-radius: 999px;
-  background: var(--bg-muted);
-  border: 1px solid var(--surface-border);
-  overflow: hidden;
-}
-.progress-bar span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  border-radius: 999px;
-}
-.progress-text {
-  display: block;
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
-  color: var(--ink-soft);
+.hero-inner { position:relative; }
+.hero-inner::after { content:""; position:absolute; pointer-events:none; right:0; top:-8%; height:116%; width:45%; background:url("transfer.svg") center/contain no-repeat; }
+.hero .eyebrow { font: 500 .8rem/1.5 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.hero .eyebrow a, .hero .btn-secondary, .hero .ph-badge, .hero .ph-badge svg { color: white; }
+#hero-title { color:white; font-size: clamp(3.25rem, 9vw, 8.5rem); line-height: .96; letter-spacing: -.07em; font-weight: 610; margin: 1.3rem 0 1.5rem -.05em; }
+#hero-title span { color: #ffcc74; }
+.subhead { font-size: clamp(1.1rem, 2vw, 1.5rem); line-height: 1.4; letter-spacing: -.03em; max-width: min(31ch, 49%); margin: 0 0 2rem; }
+.cta-row { display: flex; flex-wrap: wrap; gap: .9rem; }
+.hero .btn-primary { color: #0a2042; background: white; }
+.hero .btn-secondary, .hero .ph-badge { background: #00327480; border-color: #ffffff80; }
+.hero .btn { border-radius: 32px; }
+.cta-note { margin-top: 1rem; font-size: .9rem; }
+@media (max-width: 720px) {
+  .hero { padding:3rem 0 2rem }
+  .hero-inner::after { display:block; position:static; margin:2rem auto 0; height:clamp(160px,45vw,235px); width:80% }
+  .subhead { max-width: 27ch; }
 }
 
 /* ------------------------------ Steps --------------------------------- */
@@ -713,44 +518,7 @@ img, svg { max-width: 100%; }
 
 @media (max-width: 720px) {
   .site-nav a:not(.nav-github) { display: none; }
-  .transfer-card {
-    grid-template-columns: 1fr;
-    text-align: left;
-  }
-  .wire { flex-direction: column; align-items: center; gap: 0.5rem; min-width: 0; padding-block: 0.75rem; }
-  .wire-line, .packet { display: none; }
-  /* vertical "wire" connecting the two stacked device cards, flowing downward */
-  .wire-track {
-    position: relative;
-    width: 14px;
-    height: 52px;
-    background: none;
-  }
-  .wire-track::before {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 0;
-    transform: translateX(-50%);
-    width: 2px;
-    height: calc(100% - 7px);
-    background: repeating-linear-gradient(
-      color-mix(in srgb, var(--accent) 75%, transparent) 0 5px,
-      transparent 5px 10px);
-  }
-  .wire-track::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: 0;
-    transform: translateX(-50%);
-    width: 0;
-    height: 0;
-    border-left: 5px solid transparent;
-    border-right: 5px solid transparent;
-    border-top: 7px solid var(--accent);
-  }
-  .device-b { margin-top: 0.5rem; }
+
 }
 
 @media (max-width: 540px) {
@@ -783,7 +551,7 @@ img, svg { max-width: 100%; }
   border-radius: 14px;
   border: 1px solid var(--surface-border);
   box-shadow: var(--shadow-lg);
-  background: #0e1116;
+  background: #07162c;
 }
 /* The app draws its own rounded frame, so these captures need no second one. */
 .shot-media.frameless img,
@@ -817,7 +585,7 @@ img.frameless-img { display: block; width: 100%; height: auto; }
   border-radius: 12px;
   border: 1px solid var(--surface-border);
   box-shadow: var(--shadow-md);
-  background: #0e1116;
+  background: #07162c;
 }
 .install-pair figcaption {
   margin-top: 0.7rem;
@@ -896,7 +664,7 @@ img.frameless-img { display: block; width: 100%; height: auto; }
   border: 1px solid var(--surface-border);
   border-radius: var(--radius);
   overflow: hidden;
-  background: #0e1116;
+  background: #07162c;
   box-shadow: var(--shadow-lg);
   cursor: pointer;
 }
@@ -954,7 +722,7 @@ img.frameless-img { display: block; width: 100%; height: auto; }
   object-fit: contain;
   border-radius: 12px;
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
-  background: #0e1116;
+  background: #07162c;
   cursor: zoom-out;
 }
 .lightbox-close {

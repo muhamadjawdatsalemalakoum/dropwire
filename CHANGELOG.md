@@ -6,6 +6,32 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-21
+
+- **Desktop redesign.** The MA header, Inter and blue and cream palette
+  carry through setup, Send, Receive and the tray.
+  Use the arrow keys to switch tabs or the half-circle to switch themes.
+  Auto follows the system appearance.
+- **About.** Check the installed version, see Muhamad J. Akoum’s portrait
+  and profile, or open the source code from the header or Settings.
+- **Large transfers.** Preview shows 100 files at a time and keeps selections
+  across pages. The count and total update after each choice. History also
+  loads rows in batches. Live progress updates existing rows and keeps keyboard
+  focus. Tray progress events carry only the display fields they need.
+- **History and recovery.** History saves use buffered writes. Startup indexes
+  completed transfers once and checks interrupted receives without copying or
+  sorting the entire history. Each damaged catalog gets its own backup.
+  Completing a different subset of a folder no longer discards partial data
+  needed by an interrupted receive.
+- **Transfer controls.** A late startup reply cannot bring back a finished
+  transfer. Cancelling during startup waits for the transfer ID. After delivery,
+  Stop sharing ends access for the receiving device. A completed receive shows
+  any names changed to avoid overwriting existing files.
+- **Nearby.** Late discovery results are discarded after sharing stops.
+  Incoming offers wait for open dialogs. Remembering a device is tied to its
+  own successful transfer. A declined preview cannot attach that peer to a
+  later receive.
+
 ## [1.0.0] - 2026-11-09
 
 The first stable release. 1.0 follows 0.3.0-beta.6 and is the result of an

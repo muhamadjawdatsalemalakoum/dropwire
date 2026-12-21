@@ -66,6 +66,23 @@ cargo clippy -p dropwire --all-targets -- -D warnings     # lint the shell, as C
 No dev server is needed (the UI is static and loaded from `../ui`). The app starts with the
 serverless config: Mainline-DHT discovery + n0's free public relay fallback.
 
+## Webview regression tests
+
+The desktop UI has no build step. The optional regression suite uses Node,
+Playwright and Chromium. With Playwright installed and its browser available,
+run the following from the repository root.
+
+```sh
+node tests/ui.cjs
+```
+
+To use a system Chromium, set `CHROMIUM_PATH` to its executable. The test
+serves assets through Playwright request interception and simulates Tauri
+commands and channels. It covers both window sizes, setup, theme switching,
+keyboard navigation, a 100,000-file preview, early progress events, cancellation,
+nearby consent, Activity and the tray. Native dialogs, platform window behavior
+and actual transfers require separate shell and engine checks.
+
 ## Building installers
 
 Requires the Tauri CLI:
@@ -81,5 +98,7 @@ and unsigned local installers build fine for testing.
 
 ## Regenerating app icons
 
-Icons in `src-tauri/icons/` are derived from `branding/icon.svg` (the lime "wire" mark on Wire
-Black). To regenerate from a 1024px PNG source: `cargo tauri icon path/to/icon.png`.
+The app icon uses the MA mark from akoum.me in `branding/icon.svg`.
+Export it as a square RGBA PNG and run `cargo tauri icon path/to/icon.png`.
+The tray uses separate navy, blue, green and amber state icons.
+Inter ships with its SIL Open Font License in `ui/OFL.txt` and `www/OFL.txt`.

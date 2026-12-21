@@ -33,7 +33,7 @@
     );
     toggle.title = isDark ? "Switch to light theme" : "Switch to dark theme";
     var m = document.getElementById("meta-theme-color");
-    if (m) m.content = effectiveTheme() === "dark" ? "#0e1116" : "#f7f9f5";
+    if (m) m.content = effectiveTheme() === "dark" ? "#07162c" : "#f8faff";
   }
 
   toggle.addEventListener("click", function () {

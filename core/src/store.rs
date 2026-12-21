@@ -16,7 +16,7 @@
 //! rows of a referenced entry and leaves the file alone), so the originals are
 //! never touched.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::Duration;
 
@@ -113,40 +113,51 @@ pub(crate) async fn release_receive(store: &Store, id: TransferId) {
     }
 }
 
-/// Whether a record's partial data is still worth keeping: a receive that can
-/// be resumed or retried, and that no later receive of the same content has
-/// finished since.
-fn keeps_data(rec: &TransferRecord, all: &[TransferRecord]) -> bool {
-    rec.direction == Direction::Receive
-        && matches!(
-            rec.status,
-            Status::Active | Status::Interrupted | Status::Error
-        )
-        && !all.iter().any(|other| {
-            other.direction == Direction::Receive
-                && other.status == Status::Done
-                && other.hash == rec.hash
-                && other.updated_at >= rec.created_at
+/// Only a full delivery supersedes unrelated selections of the same hash.
+/// The catalog already retires attempts covered by a new selection in the
+/// same folder. Never drop a different selection's only resume tag here.
+pub(crate) fn releasable<'a>(
+    records: impl Iterator<Item = &'a TransferRecord>,
+    id: TransferId,
+    hash: &str,
+    full: bool,
+) -> Vec<TransferId> {
+    records
+        .filter(|r| {
+            r.direction == Direction::Receive
+                && r.hash == hash
+                && r.status != Status::Active
+                && (full || r.id == id)
         })
+        .map(|r| r.id)
+        .collect()
 }
 
-/// A receive of `hash` just finished and saved everything: the data other,
-/// no-longer-running receives of the same content were holding for a resume
-/// is not needed any more. Running receives keep theirs.
-pub(crate) async fn release_superseded(store: &Store, records: &[TransferRecord], hash: &str) {
-    for rec in records {
-        if rec.direction == Direction::Receive && rec.hash == hash && rec.status != Status::Active {
-            release_receive(store, rec.id).await;
-        }
+/// Reconcile tags once at startup. Index completions once instead of scanning
+/// the entire catalog for every interrupted receive.
+pub(crate) async fn reconcile_receive_tags<'a>(
+    store: &Store,
+    records: impl Iterator<Item = &'a TransferRecord> + Clone,
+) {
+    let mut completed = HashMap::new();
+    for rec in records.clone().filter(|r| {
+        r.direction == Direction::Receive && r.status == Status::Done && r.selected.is_none()
+    }) {
+        let latest = completed.entry(rec.hash.as_str()).or_insert(0);
+        *latest = (*latest).max(rec.updated_at);
     }
-}
-
-/// On startup, make the receive tags match the history: keep (or, for records
-/// written by versions that kept no tags, create) one for every receive that
-/// can still be resumed, and drop the rest. Runs before any transfer starts and
-/// long before the first collection.
-pub(crate) async fn reconcile_receive_tags(store: &Store, records: &[TransferRecord]) {
-    let keep: Vec<&TransferRecord> = records.iter().filter(|r| keeps_data(r, records)).collect();
+    let keep: Vec<_> = records
+        .filter(|r| {
+            r.direction == Direction::Receive
+                && matches!(
+                    r.status,
+                    Status::Active | Status::Interrupted | Status::Error
+                )
+                && completed
+                    .get(r.hash.as_str())
+                    .is_none_or(|&when| when < r.created_at)
+        })
+        .collect();
     let keep_names: HashSet<String> = keep.iter().map(|r| receive_tag(r.id)).collect();
 
     let mut stale = Vec::new();
@@ -261,7 +272,7 @@ mod tests {
         let superseded = record(Status::Error, h2, 5, 6);
         let mut send = record(Status::Interrupted, h4, 10, 20);
         send.direction = Direction::Send;
-        let records = vec![
+        let records = [
             interrupted.clone(),
             done.clone(),
             failed.clone(),
@@ -282,7 +293,7 @@ mod tests {
             .await
             .unwrap();
 
-        reconcile_receive_tags(&store, &records).await;
+        reconcile_receive_tags(&store, records.iter()).await;
 
         let mut want = vec![
             receive_tag(interrupted.id),
@@ -291,6 +302,24 @@ mod tests {
         ];
         want.sort();
         assert_eq!(tag_names(&store).await, want);
+    }
+
+    #[tokio::test]
+    async fn a_different_selection_survives_completion_and_restart() {
+        let store = iroh_blobs::store::mem::MemStore::new();
+        let hash = Hash::new(b"folder");
+        let mut old = record(Status::Interrupted, hash, 1, 2);
+        old.selected = Some(vec![0, 1]);
+        let mut done = record(Status::Done, hash, 3, 4);
+        done.selected = Some(vec![2]);
+        let records = [old, done];
+        let completed = records[1].id;
+        assert_eq!(
+            releasable(records.iter(), completed, &hash.to_string(), false),
+            vec![completed]
+        );
+        reconcile_receive_tags(&store, records.iter()).await;
+        assert_eq!(tag_names(&store).await, vec![receive_tag(records[0].id)]);
     }
 
     #[tokio::test]
@@ -303,9 +332,11 @@ mod tests {
         for rec in [&old, &running, &other] {
             hold_receive(&store, rec.id, h).await.unwrap();
         }
-        let records = vec![old.clone(), running.clone(), other.clone()];
+        let records = [old.clone(), running.clone(), other.clone()];
 
-        release_superseded(&store, &records, &h.to_string()).await;
+        for id in releasable(records.iter(), TransferId::new(), &h.to_string(), true) {
+            release_receive(&store, id).await;
+        }
 
         let mut want = vec![receive_tag(running.id), receive_tag(other.id)];
         want.sort();

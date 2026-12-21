@@ -168,7 +168,7 @@ impl Core {
 
         let mut catalog = Catalog::load(config.data_dir.join("transfers.json"));
         catalog.mark_stale_interrupted();
-        store::reconcile_receive_tags(&store, &catalog.list()).await;
+        store::reconcile_receive_tags(&store, catalog.records()).await;
 
         let inner = Arc::new(Inner {
             store,

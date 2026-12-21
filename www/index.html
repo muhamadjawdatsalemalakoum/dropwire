@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="vEcIuvfhUNfEeme2_DPPvnTYOYJ-Xln-GSd3JtJGYL4" />
   <title>Dropwire: Free P2P File Transfer, No Account Needed</title>
-  <meta name="description" content="Dropwire: free, open-source peer-to-peer file transfer for Windows, Mac &amp; Linux. Send files directly, end-to-end encrypted, no account, no server holding your files. A privacy-first WeTransfer alternative that works across the internet." />
+  <meta name="description" content="Send large files directly between Windows, macOS and Linux with Dropwire. Free, open source, end-to-end encrypted and resumable. No account needed." />
   <meta name="color-scheme" content="light dark" />
   <link rel="canonical" href="https://muhamadjawdatsalemalakoum.github.io/dropwire/" />
 
@@ -26,10 +26,10 @@
   <meta name="twitter:description" content="Free, open-source, end-to-end encrypted, peer-to-peer file transfer for Windows, Mac &amp; Linux. No accounts. No servers holding your files." />
   <meta name="twitter:image" content="https://muhamadjawdatsalemalakoum.github.io/dropwire/og.png" />
 
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E1116'/%3E%3Cpath d='M17 36h11l4-8 4 8h11' fill='none' stroke='%23D2FF3A' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='17' cy='36' r='6' fill='%23D2FF3A'/%3E%3Ccircle cx='47' cy='36' r='5' fill='%23F2F5EF'/%3E%3C/svg%3E" />
-  <meta name="theme-color" id="meta-theme-color" content="#f7f9f5" />
+  <link rel="icon" href="favicon.svg" />
+  <meta name="theme-color" id="meta-theme-color" content="#f8faff" />
   <link rel="manifest" href="site.webmanifest" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E1116'/%3E%3Cpath d='M17 36h11l4-8 4 8h11' fill='none' stroke='%23D2FF3A' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='17' cy='36' r='6' fill='%23D2FF3A'/%3E%3Ccircle cx='47' cy='36' r='5' fill='%23F2F5EF'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="favicon.svg" />
 
   <!-- Prevent theme flash: set theme before first paint -->
   <script>
@@ -39,7 +39,7 @@
         if (saved === "light" || saved === "dark") {
           document.documentElement.setAttribute("data-theme", saved);
           var m = document.getElementById("meta-theme-color");
-          if (m) m.content = saved === "dark" ? "#0e1116" : "#f7f9f5";
+          if (m) m.content = saved === "dark" ? "#07162c" : "#f8faff";
         }
       } catch (e) {}
     })();
@@ -60,14 +60,17 @@
     "operatingSystem": ["Windows", "macOS", "Linux"],
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "isAccessibleForFree": true,
-    "softwareVersion": "1.0.0",
+    "softwareVersion": "1.1.0",
+    "@id": "https://akoum.me/products/dropwire#software",
+    "releaseNotes": "https://akoum.me/blog/dropwire-1-1-release-notes",
+    "screenshot": "https://muhamadjawdatsalemalakoum.github.io/dropwire/screenshots/app-light.webp",
     "downloadUrl": "https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest",
     "codeRepository": "https://github.com/muhamadjawdatsalemalakoum/dropwire",
     "license": "https://github.com/muhamadjawdatsalemalakoum/dropwire#license",
     "isBasedOn": "https://www.iroh.computer/",
     "keywords": "file transfer, peer-to-peer, p2p, end-to-end encrypted, privacy, no accounts, open source, WeTransfer alternative, AirDrop alternative",
     "sameAs": "https://github.com/muhamadjawdatsalemalakoum/dropwire",
-    "author": { "@type": "Person", "name": "Muhamad J. Akoum", "url": "https://www.linkedin.com/in/akoum/" }
+    "author": { "@type": "Person", "name": "Muhamad J. Akoum", "url": "https://akoum.me/", "sameAs": "https://www.linkedin.com/in/akoum/" }
   }
   </script>
   <script type="application/ld+json">
@@ -97,7 +100,7 @@
     "logo": "https://muhamadjawdatsalemalakoum.github.io/dropwire/og.png",
     "description": "Free, open-source, privacy-first peer-to-peer file transfer.",
     "sameAs": ["https://github.com/muhamadjawdatsalemalakoum/dropwire", "https://www.linkedin.com/in/akoum/"],
-    "founder": { "@type": "Person", "name": "Muhamad J. Akoum", "url": "https://www.linkedin.com/in/akoum/" },
+    "founder": { "@type": "Person", "name": "Muhamad J. Akoum", "url": "https://akoum.me/", "sameAs": "https://www.linkedin.com/in/akoum/" },
     "contactPoint": { "@type": "ContactPoint", "contactType": "technical support", "url": "https://github.com/muhamadjawdatsalemalakoum/dropwire/issues" }
   }
   </script>
@@ -118,15 +121,7 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="#main" aria-label="Dropwire home">
-        <span class="brand-mark" aria-hidden="true">
-          <!-- Brand mark (branding/icon.svg): two nodes + a live wire with a spark. -->
-          <svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true">
-            <rect width="64" height="64" rx="14" fill="#0e1116" />
-            <path d="M17 36h11l4-8 4 8h11" fill="none" stroke="#d2ff3a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-            <circle cx="17" cy="36" r="6" fill="#d2ff3a" />
-            <circle cx="47" cy="36" r="5" fill="#f2f5ef" />
-          </svg>
-        </span>
+        <span class="brand-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="39" height="24" viewBox="0 0 62 36"><g fill="currentColor"><path d="M0 32 12 4h8l2 13L32 4h8l-5 28h-8l2.6-14.8L18 32l-2.4-15L9 32ZM36.8 32 50 4h8l4 28h-8l-.5-4.6h-6L45.6 32Zm13.1-11.2h3L52 15Z" fill-rule="evenodd"/></g></svg></span>
         <span class="brand-name">Dropwire</span>
       </a>
 
@@ -164,22 +159,9 @@
     <!-- ======================= HERO ======================= -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="container hero-inner">
-        <p class="eyebrow">
-          <span class="dot" aria-hidden="true"></span>
-          <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/tag/v1.0.0" rel="noopener">Dropwire 1.0 is out</a> · Free &amp; open source · No accounts · End-to-end encrypted
-        </p>
-
-        <h1 id="hero-title">
-          Send files <span class="accent-text">straight to the other device.</span>
-        </h1>
-
-        <p class="subhead">
-          Dropwire is a free, private, peer-to-peer file transfer app. Your files travel
-          <strong>directly</strong> from your device to theirs, encrypted end to end,
-          with no account to create and no server holding your data. Think of it as AirDrop
-          for Windows, Mac, and Linux, except it works across the internet, not just on the
-          same Wi-Fi.
-        </p>
+        <p class="eyebrow"><a href="https://akoum.me/">Muhamad J. Akoum</a> · Open source</p>
+        <h1 id="hero-title">Dropwire<span>.</span></h1>
+        <p class="subhead">Send a whole folder with one code. The other person picks what to save. End-to-end encrypted, with no account required.</p>
 
         <div class="cta-row">
           <a class="btn btn-primary" href="#download">
@@ -187,7 +169,7 @@
               <path d="M12 3v10m0 0l-4-4m4 4l4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"
                 fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            Get Dropwire
+            Download v1.1.0
           </a>
           <a class="btn btn-secondary" href="https://github.com/muhamadjawdatsalemalakoum/dropwire" rel="noopener">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -204,7 +186,7 @@
         </div>
 
         <p class="cta-note">
-          Free forever. No trial, no paywall. Installers for Windows, macOS &amp; Linux are on GitHub.
+          Windows · macOS · Linux
         </p>
 
         <!-- Product Hunt listing as a plain local link: the hosted badge image would
@@ -219,37 +201,6 @@
         </a>
       </div>
 
-      <!-- Decorative transfer illustration -->
-      <div class="container hero-figure" aria-hidden="true">
-        <div class="transfer-card">
-          <div class="device device-a">
-            <span class="device-label">Your device</span>
-            <div class="file-chip">
-              <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 2h8l4 4v16H6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 2v4h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-              project-files.zip
-            </div>
-            <div class="code-pill">share code: <strong>blob9af2&hellip;q7xk</strong></div>
-          </div>
-
-          <div class="wire">
-            <span class="badge badge-direct">Direct · encrypted</span>
-            <div class="wire-track">
-              <svg class="wire-line" viewBox="0 0 120 24" preserveAspectRatio="none">
-                <line x1="2" y1="12" x2="118" y2="12" />
-              </svg>
-              <span class="packet"></span>
-            </div>
-          </div>
-
-          <div class="device device-b">
-            <span class="device-label">Their device</span>
-            <div class="progress-mock">
-              <div class="progress-bar"><span style="width:68%"></span></div>
-              <span class="progress-text">Receiving · 68%</span>
-            </div>
-          </div>
-        </div>
-      </div>
     </section>
 
     <!-- ======================= SEE IT IN ACTION ======================= -->
@@ -257,7 +208,7 @@
       <div class="container">
         <div class="section-head">
           <h2 id="see-title">See it in action</h2>
-          <p class="section-sub">Watch a transfer end to end, then look at every screen up close.</p>
+          <p class="section-sub">Dropwire 1.1.0 shows large folders 100 files at a time and keeps your selections when a download stops. <a href="https://akoum.me/blog/dropwire-1-1-release-notes">Read the release notes</a>.</p>
         </div>
 
         <div class="video-head">
@@ -274,8 +225,8 @@
               alt="Dropwire demo video: a file travelling directly from a Windows laptop to a Mac over a glowing wire, with no cloud and no account" />
             <span class="video-embed-play" aria-hidden="true">
               <svg viewBox="0 0 80 80" width="80" height="80" focusable="false">
-                <circle cx="40" cy="40" r="40" fill="#d2ff3a" />
-                <path d="M33 26l22 14-22 14z" fill="#0e1116" />
+                <circle cx="40" cy="40" r="40" fill="#8ccaff" />
+                <path d="M33 26l22 14-22 14z" fill="#07162c" />
               </svg>
             </span>
           </button>
@@ -285,7 +236,7 @@
         <div class="showcase">
           <figure class="shot-row">
             <div class="shot-media frameless">
-              <img src="screenshots/app-send.png" width="2560" height="1680" loading="lazy"
+              <img src="screenshots/app-send.webp" width="1920" height="1260" loading="lazy"
                 alt="Dropwire file transfer app sending a folder: a one-time transfer code with its QR, a progress wire at 61 percent on a direct route, and nearby devices listed below" />
             </div>
             <figcaption class="shot-copy">
@@ -296,7 +247,7 @@
 
           <figure class="shot-row reverse">
             <div class="shot-media frameless">
-              <img src="screenshots/app-preview.png" width="2560" height="1680" loading="lazy"
+              <img src="screenshots/app-preview.webp" width="1920" height="1260" loading="lazy"
                 alt="Dropwire peer-to-peer transfer preview: six file names and sizes with checkboxes, behind direct and verified-by-the-code badges, waiting for the recipient to accept" />
             </div>
             <figcaption class="shot-copy">
@@ -307,7 +258,7 @@
 
           <figure class="shot-row">
             <div class="shot-media frameless">
-              <img src="screenshots/app-nearby-offer.png" width="2560" height="1680" loading="lazy"
+              <img src="screenshots/app-nearby-offer.webp" width="1920" height="1260" loading="lazy"
                 alt="A nearby Dropwire device asking to send six files, showing both pairing codes side by side so the two people can compare them aloud" />
             </div>
             <figcaption class="shot-copy">
@@ -318,7 +269,7 @@
 
           <figure class="shot-row reverse">
             <div class="shot-media frameless">
-              <img src="screenshots/app-activity.png" width="2560" height="1680" loading="lazy"
+              <img src="screenshots/app-activity.webp" width="1920" height="1260" loading="lazy"
                 alt="Dropwire activity list: one transfer in flight at 61 percent, and four earlier transfers marked done, interrupted, and failed" />
             </div>
             <figcaption class="shot-copy">
@@ -329,12 +280,12 @@
 
           <figure class="shot-row">
             <div class="shot-media frameless">
-              <img src="screenshots/app-light.png" width="2560" height="1680" loading="lazy"
+              <img src="screenshots/app-light.webp" width="1920" height="1260" loading="lazy"
                 alt="Dropwire in its light theme, showing the drop area and the nearby devices list" />
             </div>
             <figcaption class="shot-copy">
-              <h3>A window, not a web page</h3>
-              <p>One fixed frame that draws its own title bar on all three platforms, so it looks the same everywhere. Nothing scrolls out of view, nothing needs resizing, and there is a light theme.</p>
+              <h3>Light, dark or automatic</h3>
+              <p>Use the half-circle in the header to switch themes, or choose Auto in Settings to follow your system.</p>
             </figcaption>
           </figure>
         </div>
@@ -343,12 +294,12 @@
           <h3 class="install-title">It stays out of the way</h3>
           <div class="install-pair is-app">
             <figure>
-              <img class="frameless-img" src="screenshots/app-tray.png" width="720" height="940" loading="lazy"
+              <img class="frameless-img" src="screenshots/app-tray.webp" width="720" height="940" loading="lazy"
                 alt="The Dropwire tray panel: a drop area, a list of recent transfers, and an Open Dropwire button" />
               <figcaption>Drop files on the tray panel, or paste a code there, and Dropwire opens straight to it.</figcaption>
             </figure>
             <figure>
-              <img class="frameless-img" src="screenshots/app-welcome.png" width="2560" height="1680" loading="lazy"
+              <img class="frameless-img" src="screenshots/app-welcome.webp" width="1920" height="1260" loading="lazy"
                 alt="Dropwire first-run screen explaining what it does, with a single Set up this device button" />
               <figcaption>First run takes two screens. Nearby devices cannot see you until you finish.</figcaption>
             </figure>
@@ -357,7 +308,7 @@
         </div>
 
         <div class="install-showcase">
-          <h3 class="install-title">Native installers for Windows, macOS &amp; Linux</h3>
+          <h3 class="install-title">Stable installers for Windows, macOS &amp; Linux</h3>
           <div class="install-pair">
             <figure>
               <img src="screenshots/install-windows.png" width="536" height="414" loading="lazy"
@@ -690,17 +641,10 @@
     <div class="container footer-inner">
       <div class="footer-brand">
         <a class="brand" href="#main" aria-label="Dropwire home">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true">
-              <rect width="64" height="64" rx="14" fill="#0e1116" />
-              <path d="M17 36h11l4-8 4 8h11" fill="none" stroke="#d2ff3a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-              <circle cx="17" cy="36" r="6" fill="#d2ff3a" />
-              <circle cx="47" cy="36" r="5" fill="#f2f5ef" />
-            </svg>
-          </span>
+          <span class="brand-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="39" height="24" viewBox="0 0 62 36"><g fill="currentColor"><path d="M0 32 12 4h8l2 13L32 4h8l-5 28h-8l2.6-14.8L18 32l-2.4-15L9 32ZM36.8 32 50 4h8l4 28h-8l-.5-4.6h-6L45.6 32Zm13.1-11.2h3L52 15Z" fill-rule="evenodd"/></g></svg></span>
           <span class="brand-name">Dropwire</span>
         </a>
-        <p class="footer-tagline">Private, direct file transfer. Free forever.</p>
+        <p class="footer-tagline">By <a href="https://akoum.me/">Muhamad J. Akoum</a>.</p>
       </div>
 
       <nav class="footer-links" aria-label="Footer">
