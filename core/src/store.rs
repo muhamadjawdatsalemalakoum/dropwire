@@ -254,13 +254,20 @@ pub(crate) async fn reconcile_receive_tags<'a>(
     }
 
     for rec in keep {
-        let Ok(hash) = rec.hash.parse::<Hash>() else {
+        let Some(hash) = recorded_hash(&rec.hash) else {
             continue;
         };
         if let Err(e) = hold_receive(store, rec.id, hash).await {
             tracing::warn!("could not keep data of receive {}: {e:#}", rec.id);
         }
     }
+}
+
+/// The hash in a history record, if it is one. Parsing panics on text of the
+/// wrong length, and one bad record must not stop the engine from starting.
+fn recorded_hash(text: &str) -> Option<Hash> {
+    const HEX_LEN: usize = 64;
+    (text.len() == HEX_LEN).then(|| text.parse().ok()).flatten()
 }
 
 /// Fail fast when the store's database cannot be opened, above all when another
@@ -376,6 +383,22 @@ mod tests {
         ];
         want.sort();
         assert_eq!(tag_names(&store).await, want);
+    }
+
+    #[tokio::test]
+    async fn a_record_with_a_bad_hash_is_skipped() {
+        let store = iroh_blobs::store::mem::MemStore::new();
+        let good = record(Status::Interrupted, Hash::new(b"one"), 10, 20);
+        let mut bad = Vec::new();
+        for hash in ["", "h", "zz", &"z".repeat(64), &"é".repeat(32)] {
+            let mut rec = record(Status::Interrupted, Hash::new(b"two"), 10, 20);
+            rec.hash = hash.to_string();
+            bad.push(rec);
+        }
+        bad.push(good.clone());
+
+        reconcile_receive_tags(&store, bad.iter()).await;
+        assert_eq!(tag_names(&store).await, vec![receive_tag(good.id)]);
     }
 
     #[tokio::test]
