@@ -104,6 +104,11 @@ jobs:
           Send any file straight from one device to another: end-to-end encrypted, resumable,
           no account, no server holding your data. Built on iroh.
 
+          ### Changes
+          EOF
+            )
+            changes=$(awk '/^## \[/{show=($2 == "[" substr(ENVIRON["TAG"],2) "]"); next} show' CHANGELOG.md)
+            notes="$notes"$'\n\n'"$changes"$'\n\n'$(cat <<'EOF'
           ### Downloads
           - **Windows**: `_x64-setup.exe`
           - **macOS**: `_universal.dmg` (Apple Silicon + Intel)
@@ -197,6 +202,74 @@ jobs:
           releaseId: ${{ needs.create-release.outputs.release_id }}
           tagName: ${{ github.ref_name }}
           args: ${{ matrix.args }}
+
+      - name: Install and launch the Windows setup package
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $setup = Get-Item target/release/bundle/nsis/*_x64-setup.exe
+          $install = Start-Process $setup.FullName -ArgumentList '/S' -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "Setup returned $($install.ExitCode)" }
+          $exe = Join-Path $env:LOCALAPPDATA 'Dropwire/dropwire.exe'
+          if (!(Test-Path $exe)) { throw "Missing installed executable" }
+          $process = Start-Process $exe -PassThru
+          try {
+            for ($i = 0; $i -lt 30; $i++) {
+              Start-Sleep -Seconds 1
+              $process.Refresh()
+              if ($process.HasExited) { throw "Dropwire quit on launch" }
+              if ($process.MainWindowHandle -ne 0 -and $process.Responding) { break }
+            }
+            if (!$process.MainWindowHandle -or !$process.Responding) { throw "No responsive window" }
+            Write-Host "Installed Dropwire opened a responsive window"
+          } finally {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
+
+      - name: Check universal DMG and launch the installed app
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: |
+          dmg=(target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          hdiutil verify "${dmg[0]}"
+          mount="$RUNNER_TEMP/dropwire-dmg"
+          hdiutil attach "${dmg[0]}" -nobrowse -mountpoint "$mount"
+          app="$RUNNER_TEMP/Dropwire.app"
+          ditto "$mount/Dropwire.app" "$app"
+          hdiutil detach "$mount"
+          binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          lipo "$app/Contents/MacOS/$binary" -verify_arch arm64 x86_64
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/$binary" &
+          pid=$!
+          sleep 10
+          kill -0 "$pid"
+          kill "$pid"
+
+      - name: Install Debian package and launch all three Linux builds
+        if: runner.os == 'Linux'
+        timeout-minutes: 6
+        run: |
+          sudo apt-get install -y xvfb xauth xdotool rpm cpio ./target/release/bundle/deb/*.deb
+          rpmfile=(target/release/bundle/rpm/*.rpm)
+          rpm -qp "${rpmfile[0]}"
+          mkdir "$RUNNER_TEMP/dropwire-rpm"
+          rpm2cpio "${rpmfile[0]}" | (cd "$RUNNER_TEMP/dropwire-rpm" && cpio -id --quiet)
+          appimage=(target/release/bundle/appimage/*.AppImage)
+          chmod +x "${appimage[0]}"
+          export APPIMAGE_EXTRACT_AND_RUN=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
+          for app in /usr/bin/dropwire "$RUNNER_TEMP/dropwire-rpm/usr/bin/dropwire" "${appimage[0]}"; do
+            echo "Launching $app"
+            xvfb-run -a dbus-run-session -- bash -ec '
+              "$1" --data-dir="$(mktemp -d)" &
+              pid=$!
+              trap "kill $pid 2>/dev/null || true" EXIT
+              timeout 45 xdotool search --sync --onlyvisible --name Dropwire
+              sleep 3
+              kill -0 "$pid"
+            ' _ "$app"
+          done
 
   publish-release:
     name: publish release

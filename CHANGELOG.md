@@ -368,7 +368,8 @@ turned up.
 - CI (engine tests on Linux + Windows) and a cross-platform release workflow
   (Windows, macOS, Linux) that publishes downloads automatically.
 
-[Unreleased]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v0.3.0-beta.6...v1.0.0
 [0.3.0-beta.6]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v0.3.0-beta.5...v0.3.0-beta.6
 [0.3.0-beta.5]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v0.3.0-beta.4...v0.3.0-beta.5
