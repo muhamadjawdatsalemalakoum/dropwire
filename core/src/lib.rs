@@ -40,7 +40,7 @@ use tokio::sync::{broadcast, mpsc, Mutex};
 use tokio_util::sync::CancellationToken;
 
 pub use catalog::{Status, TransferRecord};
-pub use config::{CoreConfig, Infra};
+pub use config::{CoreConfig, Infra, RECONNECT_FOR};
 pub use control::CtrlMsg;
 pub use discover::NearbyDevice;
 pub use error::{CoreError, Result};
@@ -70,6 +70,8 @@ pub(crate) struct Inner {
     pub(crate) config: CoreConfig,
     pub(crate) catalog: Mutex<Catalog>,
     pub(crate) active: Mutex<HashMap<TransferId, CancellationToken>>,
+    /// Running receives, for pausing one or hurrying its reconnect.
+    pub(crate) receives: Mutex<HashMap<TransferId, Arc<receive::Control>>>,
     /// Live sends, keyed by content hash (hex). This is the allow-list of the
     /// one-to-one gate: only these roots are served. Also routes provider
     /// events to the right transfer's progress stream.
@@ -176,6 +178,7 @@ impl Core {
             config,
             catalog: Mutex::new(catalog),
             active: Mutex::new(HashMap::new()),
+            receives: Mutex::new(HashMap::new()),
             serving: Mutex::new(HashMap::new()),
             conns: Mutex::new(HashMap::new()),
             bound: Mutex::new(HashMap::new()),

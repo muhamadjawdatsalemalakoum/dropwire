@@ -43,12 +43,14 @@ async fn mdns_two_instances_discover_each_other() {
     let a = irohcore::Core::start(CoreConfig {
         data_dir: dir_a.clone(),
         infra: Infra::LocalOnly,
+        reconnect_for: std::time::Duration::ZERO,
     })
     .await
     .unwrap();
     let b = irohcore::Core::start(CoreConfig {
         data_dir: dir_b.clone(),
         infra: Infra::LocalOnly,
+        reconnect_for: std::time::Duration::ZERO,
     })
     .await
     .unwrap();
@@ -118,6 +120,7 @@ async fn pair(tag: &str) -> (irohcore::Core, irohcore::Core, Vec<std::path::Path
         let core = irohcore::Core::start(CoreConfig {
             data_dir: dir.clone(),
             infra: Infra::LocalOnly,
+            reconnect_for: std::time::Duration::ZERO,
         })
         .await
         .unwrap();

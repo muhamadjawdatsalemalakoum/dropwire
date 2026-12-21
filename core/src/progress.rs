@@ -193,6 +193,20 @@ pub enum Progress {
     },
     /// Transfer was cancelled by the user.
     Cancelled { id: TransferId },
+    /// Receiver: the user paused it. What arrived is kept and the history entry
+    /// is Interrupted, so resuming picks up where it stopped. Ends the stream.
+    Paused { id: TransferId },
+    /// Receiver: the connection dropped and the engine is getting it back.
+    /// `wait_ms` is how long until the next try, or 0 once that try has started.
+    /// `transferring` follows when it works; `error` with
+    /// [`ErrorCode::Interrupted`] if it never does.
+    Reconnecting {
+        id: TransferId,
+        /// Tries since bytes last arrived, counting this one.
+        attempt: u32,
+        #[serde(rename = "waitMs")]
+        wait_ms: u64,
+    },
     /// Sender: the receiver went away (it cancelled, or its connection
     /// dropped) with nothing else in flight. The send stays live and the code
     /// still works for that same device, so it can come back and resume; a
@@ -219,6 +233,8 @@ impl Progress {
             | Progress::Done { id, .. }
             | Progress::Error { id, .. }
             | Progress::Cancelled { id, .. }
+            | Progress::Paused { id, .. }
+            | Progress::Reconnecting { id, .. }
             | Progress::PeerLeft { id, .. }
             | Progress::Declined { id, .. }
             | Progress::Previewing { id, .. } => *id,
@@ -250,6 +266,21 @@ mod tests {
             let json = serde_json::to_value(code).unwrap();
             assert_eq!(json, serde_json::Value::String(code.as_str().into()));
         }
+    }
+
+    /// The app reads these fields by name.
+    #[test]
+    fn reconnecting_reads_as_the_app_expects() {
+        let id = TransferId::new();
+        let ev = Progress::Reconnecting {
+            id,
+            attempt: 2,
+            wait_ms: 4000,
+        };
+        assert_eq!(
+            serde_json::to_value(ev).unwrap(),
+            serde_json::json!({ "kind": "reconnecting", "id": id, "attempt": 2, "waitMs": 4000 })
+        );
     }
 
     #[test]
