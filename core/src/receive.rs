@@ -572,7 +572,6 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
 
     // Total size for the progress bar (provider advertises sizes up front).
     // Oversized manifests are refused here, before anything is fetched.
-    // Cancel works from here on, not only once the download starts.
     let (hash_seq, sizes) = tokio::select! {
         biased;
         _ = token.cancelled() => return finish_stopped(run).await,
@@ -950,22 +949,32 @@ async fn download_failed(
 /// receive of the same code starts over.
 async fn finish_stopped(run: &Run) -> anyhow::Result<()> {
     let (core, id) = (&run.core, run.id);
-    let paused = run.control.paused.load(Ordering::SeqCst);
-    let (status, reached) = if paused {
-        let reached = run.control.reached.load(Ordering::Relaxed);
-        (Status::Interrupted, Some(reached))
-    } else {
-        (Status::Cancelled, None)
-    };
-    core.inner
-        .catalog
-        .lock()
-        .await
-        .set_status(id, status, reached);
+    let was = core.inner.catalog.lock().await.get(id).map(|rec| rec.status);
+    // Not active: this run never reached the sender. One resumed from history
+    // stays there as it was, with what it already has. A sender that is offline
+    // right now is no reason to lose that.
+    let started = was == Some(Status::Active);
+    // One that is not in the history could not be resumed from a pause.
+    let paused = run.control.paused.load(Ordering::SeqCst) && was.is_some();
+    if started {
+        let (status, reached) = if paused {
+            let reached = run.control.reached.load(Ordering::Relaxed);
+            (Status::Interrupted, Some(reached))
+        } else {
+            (Status::Cancelled, None)
+        };
+        core.inner
+            .catalog
+            .lock()
+            .await
+            .set_status(id, status, reached);
+        if !paused {
+            store::release_receive(&core.inner.store, id).await;
+        }
+    }
     let said = if paused {
         Progress::Paused { id }
     } else {
-        store::release_receive(&core.inner.store, id).await;
         Progress::Cancelled { id }
     };
     let _ = run.tx.send(said).await;
