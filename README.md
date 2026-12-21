@@ -31,36 +31,16 @@ resumable, and open source.
 
 ---
 
-> **Dropwire 1.0 is here.** The first stable release: send files and folders between
-> Windows, macOS and Linux, straight from one device to the other, end-to-end encrypted.
-> [**Download 1.0**](https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest) ·
-> [What's new](#whats-new-in-10) · [Full changelog](CHANGELOG.md)
+> [**Download Dropwire 1.1.0**](https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest) ·
+> [Release notes](https://akoum.me/blog/dropwire-1-1-release-notes) · [Full changelog](CHANGELOG.md)
 
-## What's new in 1.0
+## What's new in 1.1.0
 
-1.0 is the result of an end-to-end audit of every path a file takes: sending, receiving,
-nearby devices, the desktop shell and the release pipeline. Highlights:
-
-- **Many files, one code.** Pick or drop several files and folders and they all go under a
-  single code. Up to 100,000 files per transfer.
-- **Resume that really resumes.** A dropped connection keeps the receive resumable, Resume in
-  Activity downloads only what is missing, and it keeps the files you picked in the preview.
-- **Saving is safe by construction.** An existing file is never overwritten, one file that
-  cannot be written does not stop the rest, the folder is checked before anything downloads,
-  and received files no longer leave a second copy in the app's data folder.
-- **Errors in plain words.** A used code, a code cut off in a chat, an offline sender and a
-  full disk are told apart and explained, instead of one generic failure.
-- **Nearby, hardened.** Offers only from devices seen on your network, the device you tap is
-  the one asked, an offer can be taken back, and turning Nearby off stops browsing too.
-- **Security.** Received files carry the "downloaded from the internet" mark, file names are
-  cleaned of reserved names and hidden direction-override characters, both windows run under
-  a content security policy, and each code serves only its live send to its one device.
-- **A desktop app that behaves.** Start at login works, a second launch brings the running
-  window forward, the tray opens on the display you clicked, and quitting shuts down cleanly.
-- **Verifiable downloads.** Every installer ships with `SHA256SUMS` and a signed
-  build-provenance attestation.
-
-Everything, item by item, is in the [changelog](CHANGELOG.md#100---2026-11-09).
+- **Redesigned desktop and tray.** Drop files anywhere, choose a nearby device or share a code. Switch between Send, Receive and Activity with the keyboard.
+- **Large folders.** Browse 100 files per page, with up to 100,000 files per transfer. Selections carry over as you browse.
+- **Recovery.** Resume an interrupted download even after saving a different selection from the same shared folder.
+- **Nearby devices.** Incoming offers wait their turn. Dropwire remembers a device only after a successful transfer with it.
+- **Transfer controls.** Cancel a send while it starts, stop sharing after delivery and check which files were renamed on receipt.
 
 ## Install
 
@@ -112,9 +92,7 @@ your files through their servers with size caps and ads. Dropwire is the missing
   sharing.
 - **Several at once.** Run multiple sends and receives in parallel, each with its own
   live progress and a direct-vs-relayed badge.
-- **A desktop app, not a web page in a window.** One fixed frame that draws its own title
-  bar on all three platforms. Nothing scrolls out of view, nothing needs resizing, and one
-  thing is on screen at a time.
+- **Desktop controls.** Resize the window, switch themes and follow active transfers in the tray.
 - **Stays out of the way.** It lives in the tray, so closing the window keeps you reachable
   by the people you are already talking to. Devices you have transferred with are
   remembered, and can optionally skip the consent step. Trust never grants access on its

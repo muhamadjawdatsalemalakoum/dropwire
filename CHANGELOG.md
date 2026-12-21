@@ -8,6 +8,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [1.1.0] - 2026-12-21
 
+- **Dependencies.** Updated the locked versions of cookie, curve25519-dalek, rustix, serde_json, url and pin-project-lite following RustSec and registry checks.
 - **Desktop redesign.** The MA header, Inter and blue and cream palette
   carry through setup, Send, Receive and the tray.
   Use the arrow keys to switch tabs or the half-circle to switch themes.
