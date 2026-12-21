@@ -28,6 +28,8 @@ tokio-stream = { workspace = true }
 anyhow = { workspace = true }
 qrcode = "0.14"
 dirs = "5"
+# Free space on the disk a receive saves to.
+fs4 = "0.13"
 
 # Desktop only: one running copy per data dir (a second launch hands off to the
 # running app instead of fighting it for the blob store), and the login item
@@ -35,3 +37,5 @@ dirs = "5"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
+# Holds off sleep while a transfer runs.
+keepawake = "0.6"

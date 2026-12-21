@@ -3,7 +3,7 @@ Categories=Utility;Network;FileTransfer;
 {{#if comment}}
 Comment={{comment}}
 {{/if}}
-Exec={{exec}}
+Exec={{exec}} %F
 StartupWMClass={{exec}}
 Icon={{icon}}
 Name={{name}}

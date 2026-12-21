@@ -71,7 +71,13 @@
   Pop $R0
 !macroend
 
+; "Send to" in Explorer's right-click menu is a folder of shortcuts, one per
+; user. A shortcut there gets the chosen files on its command line, which the
+; app reads as files to send.
+!define DROPWIRE_SENDTO "$SENDTO\Dropwire.lnk"
+
 !macro NSIS_HOOK_POSTINSTALL
+  CreateShortCut "${DROPWIRE_SENDTO}" "$INSTDIR\Dropwire.exe"
   Push $0
   !insertmacro DropwireFirewallRuleExists $0
   ${If} $0 != 1
@@ -96,6 +102,7 @@
     ; Manager keeps listing a startup app that points at a deleted exe.
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Dropwire"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Dropwire"
+    Delete "${DROPWIRE_SENDTO}"
   ${EndIf}
   Pop $0
 !macroend
