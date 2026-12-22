@@ -30,6 +30,7 @@ mod store;
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use iroh::protocol::Router;
 use iroh_blobs::provider::events::{
@@ -57,6 +58,10 @@ use catalog::Catalog;
 use discover::NearbyState;
 use offer::ConsentCtx;
 
+/// How long [`Core::shutdown`] waits for running receives to stop. The app
+/// gives a shutdown 3 seconds in all.
+const CLOSE_GRACE: Duration = Duration::from_secs(1);
+
 /// A handle to the running Dropwire engine. Cheap to clone (internally `Arc`).
 #[derive(Clone)]
 pub struct Core {
@@ -72,6 +77,8 @@ pub(crate) struct Inner {
     pub(crate) active: Mutex<HashMap<TransferId, CancellationToken>>,
     /// Running receives, for pausing one or hurrying its reconnect.
     pub(crate) receives: Mutex<HashMap<TransferId, Arc<receive::Control>>>,
+    /// Fired by [`Core::shutdown`]. The parent of every receive's token.
+    pub(crate) closing: CancellationToken,
     /// Live sends, keyed by content hash (hex). This is the allow-list of the
     /// one-to-one gate: only these roots are served. Also routes provider
     /// events to the right transfer's progress stream.
@@ -192,6 +199,7 @@ impl Core {
             catalog: Mutex::new(catalog),
             active: Mutex::new(HashMap::new()),
             receives: Mutex::new(HashMap::new()),
+            closing: CancellationToken::new(),
             serving: Mutex::new(HashMap::new()),
             conns: Mutex::new(HashMap::new()),
             bound: Mutex::new(HashMap::new()),
@@ -239,9 +247,25 @@ impl Core {
         }
     }
 
-    /// Gracefully shut down the engine.
+    /// Gracefully shut down the engine. Running receives stop first and stay
+    /// resumable: one that is saving a file would otherwise leave it half
+    /// written in the user's folder.
     pub async fn shutdown(self) -> Result<()> {
         self.stop_nearby().await;
+        self.inner.closing.cancel();
+        let stopped = async {
+            while self
+                .inner
+                .active
+                .lock()
+                .await
+                .values()
+                .any(|t| t.is_cancelled())
+            {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        let _ = tokio::time::timeout(CLOSE_GRACE, stopped).await;
         let _ = self.inner.router.shutdown().await;
         // VERIFY (ARCHITECTURE.md §13): FsStore::shutdown() shape on 0.103.
         let _ = self.inner.store.shutdown().await;

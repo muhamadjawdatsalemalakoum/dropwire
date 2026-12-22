@@ -314,6 +314,60 @@ async fn a_save_cut_short_is_cleaned_up_and_finished() {
     assert_eq!(std::fs::read_dir(&notes).unwrap().count(), 0);
 }
 
+/// Quitting while files are being saved leaves nothing half written behind, and
+/// the receive can be resumed.
+#[tokio::test(flavor = "multi_thread")]
+async fn quitting_while_saving_leaves_no_half_written_file() {
+    let work = tempfile::tempdir().unwrap();
+    let send_data = tempfile::tempdir().unwrap();
+    let recv_data = tempfile::tempdir().unwrap();
+    let pics = work.path().join("pics");
+    std::fs::create_dir_all(&pics).unwrap();
+    for n in 0..6u8 {
+        std::fs::write(pics.join(format!("{n}.bin")), vec![n; 32 * 1024 * 1024]).unwrap();
+    }
+    let out = work.path().join("out");
+
+    let sender = local_core(send_data.path()).await;
+    let (_sid, mut ss) = sender.send(pics.clone()).await.unwrap();
+    let ticket = wait_ready(&mut ss).await;
+    let receiver = local_core(recv_data.path()).await;
+    let (rid, mut rs) = receiver.receive(ticket, out.clone()).await.unwrap();
+    let ended = tokio::spawn(async move {
+        let mut last = None;
+        while let Some(ev) = rs.next().await {
+            last = Some(ev);
+        }
+        last
+    });
+    let saving = async {
+        while !out.join("pics").exists() {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(60), saving)
+        .await
+        .expect("the files never started to be saved");
+    receiver.shutdown().await.unwrap();
+
+    match ended.await.unwrap() {
+        Some(Progress::Error { code, .. }) => assert_eq!(code, irohcore::ErrorCode::Interrupted),
+        other => panic!("expected an interrupted receive, got {other:?}"),
+    }
+    assert_no_leftovers(&out);
+    for path in walk(&out).iter().filter(|p| p.is_file()) {
+        let len = std::fs::metadata(path).unwrap().len();
+        assert_eq!(len, 32 * 1024 * 1024, "{} is not whole", path.display());
+    }
+
+    let receiver = local_core(recv_data.path()).await;
+    let history = receiver.transfers().await;
+    assert_eq!(history[0].status, irohcore::Status::Interrupted);
+    let (_, mut rs) = receiver.resume(rid).await.unwrap();
+    let stats = wait_stats(&mut rs).await;
+    assert!(stats.renamed.is_empty(), "{:?}", stats.renamed);
+}
+
 /// A folder the receiver may not write into sits in the middle of the
 /// transfer: the files before and after it are still saved, and the error
 /// names the one that was not.

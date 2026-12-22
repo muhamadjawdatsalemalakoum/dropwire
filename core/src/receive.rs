@@ -268,7 +268,8 @@ impl Core {
             .await
             .map_err(|e| CoreError::Other(anyhow!("check the folder: {e}")))??;
         let (tx, rx) = mpsc::channel(64);
-        let token = CancellationToken::new();
+        // Fires on Cancel, and when the engine shuts down.
+        let token = self.inner.closing.child_token();
         let control = Arc::new(Control::default());
         {
             let mut active = self.inner.active.lock().await;
@@ -952,36 +953,41 @@ async fn download_failed(
     }
 }
 
-/// End a receive the user stopped. A pause keeps what it downloaded, for
-/// [`Core::resume`]. A cancel lets it go: that should free the space, and a new
-/// receive of the same code starts over.
+/// Said when the app closes with a receive running.
+const CLOSED: &str = "Dropwire was closed before this finished. Resume it to carry on.";
+
+/// End a receive that was stopped. A pause keeps what it downloaded, for
+/// [`Core::resume`], and so does closing the app. A cancel lets it go: that
+/// should free the space, and a new receive of the same code starts over.
 async fn finish_stopped(run: &Run) -> Progress {
     let (core, id) = (&run.core, run.id);
     let was = core.inner.catalog.lock().await.get(id).map(|rec| rec.status);
+    // One that is not in the history could not be resumed from a pause.
+    let paused = run.control.paused.load(Ordering::SeqCst) && was.is_some();
+    let closing = core.inner.closing.is_cancelled();
     // Not active: this run never reached the sender. One resumed from history
     // stays there as it was, with what it already has. A sender that is offline
     // right now is no reason to lose that.
-    let started = was == Some(Status::Active);
-    // One that is not in the history could not be resumed from a pause.
-    let paused = run.control.paused.load(Ordering::SeqCst) && was.is_some();
-    if started {
-        let (status, reached) = if paused {
-            let reached = run.control.reached.load(Ordering::Relaxed);
-            (Status::Interrupted, Some(reached))
+    if was == Some(Status::Active) {
+        if paused || closing {
+            interrupted(run).await;
         } else {
-            (Status::Cancelled, None)
-        };
-        core.inner
-            .catalog
-            .lock()
-            .await
-            .set_status(id, status, reached);
-        if !paused {
+            core.inner
+                .catalog
+                .lock()
+                .await
+                .set_status(id, Status::Cancelled, None);
             store::release_receive(&core.inner.store, id).await;
         }
     }
     if paused {
         Progress::Paused { id }
+    } else if closing {
+        Progress::Error {
+            id,
+            code: ErrorCode::Interrupted,
+            message: CLOSED.into(),
+        }
     } else {
         Progress::Cancelled { id }
     }
