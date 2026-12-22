@@ -30,7 +30,7 @@ mod store;
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use iroh::protocol::Router;
 use iroh_blobs::provider::events::{
@@ -84,6 +84,8 @@ pub(crate) struct Inner {
     pub(crate) receives: Mutex<HashMap<TransferId, Arc<receive::Control>>>,
     /// Fired by [`Core::shutdown`]. The parent of every receive's token.
     pub(crate) closing: CancellationToken,
+    /// When the engine started, and with it the search for a relay.
+    pub(crate) up_since: Instant,
     /// Live sends, keyed by content hash (hex). This is the allow-list of the
     /// one-to-one gate: only these roots are served. Also routes provider
     /// events to the right transfer's progress stream.
@@ -205,6 +207,7 @@ impl Core {
             active: Mutex::new(HashMap::new()),
             receives: Mutex::new(HashMap::new()),
             closing: CancellationToken::new(),
+            up_since: Instant::now(),
             serving: Mutex::new(HashMap::new()),
             conns: Mutex::new(HashMap::new()),
             bound: Mutex::new(HashMap::new()),

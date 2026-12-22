@@ -69,6 +69,18 @@ impl Core {
     }
 }
 
+/// How long a send waits for a relay before it makes a code without one. The
+/// engine looks for a relay from the moment it starts, so an app that has been
+/// open for a while without finding one is most likely on a network with no
+/// internet. A code works there too, between two devices on that network, and
+/// should not take ten seconds each time. The rest covers a computer that just
+/// woke up.
+fn relay_wait(up: Duration) -> Duration {
+    const AT_START: Duration = Duration::from_secs(10);
+    const LATER: Duration = Duration::from_secs(3);
+    AT_START.saturating_sub(up).max(LATER)
+}
+
 /// How often the card hears how far preparing a send has come.
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
@@ -184,7 +196,7 @@ async fn run_send(
     if !matches!(core.inner.config.infra, crate::Infra::LocalOnly) {
         tokio::select! {
             _ = token.cancelled() => {}
-            _ = tokio::time::timeout(Duration::from_secs(10), endpoint.online()) => {}
+            _ = tokio::time::timeout(relay_wait(core.inner.up_since.elapsed()), endpoint.online()) => {}
         }
     }
     let addr = endpoint.addr();
@@ -973,5 +985,18 @@ pub(crate) async fn consume_declines(
         }
         bound.remove(&h);
         let _ = entry.events.send(ProviderEvent::Declined);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_that_found_no_relay_does_not_wait_for_one_each_time() {
+        let secs = Duration::from_secs;
+        assert_eq!(relay_wait(secs(0)), secs(10));
+        assert_eq!(relay_wait(secs(4)), secs(6));
+        assert_eq!(relay_wait(secs(3600)), secs(3));
     }
 }
