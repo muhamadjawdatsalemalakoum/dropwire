@@ -117,7 +117,7 @@ async fn a_selective_receive_resumes_instead_of_starting_over() {
     let resent = tokio::time::timeout(std::time::Duration::from_secs(10), async {
         while let Some(ev) = ss.next().await {
             if let Progress::Done { stats, .. } = ev {
-                return stats.bytes;
+                return stats.bytes - stats.already;
             }
         }
         panic!("send stream ended before Done");

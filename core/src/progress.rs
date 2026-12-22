@@ -63,8 +63,8 @@ pub enum Route {
 pub struct TransferStats {
     pub bytes: u64,
     pub seconds: f64,
-    /// Receive only: how many of `bytes` this device had before, from an
-    /// earlier try or an earlier transfer. They took none of `seconds`.
+    /// How many of `bytes` the receiving device had before, from an earlier
+    /// try or an earlier transfer. They took none of `seconds`.
     #[serde(default)]
     pub already: u64,
     /// Receive only: the one file or folder, in the destination, that all of

@@ -638,7 +638,7 @@ class Transfer {
         return {
           big: this.dir === 'send' ? 'Sent' : 'Received',
           now: !seconds || !came ? fmtBytes(bytes) : `${resumed ? `${fmtBytes(bytes)}, the last ${fmtBytes(came)}` : fmtBytes(bytes)} in ${fmtDuration(seconds)}`,
-          next: resumed && !came ? 'It was already on this computer' : seconds >= 1 && came > 1e6 ? `${fmtRate(came / seconds)} on average` : '',
+          next: resumed && !came ? (this.dir === 'send' ? 'They had it already' : 'It was already on this computer') : seconds >= 1 && came > 1e6 ? `${fmtRate(came / seconds)} on average` : '',
         };
       }
       case 'failed': return this.offset ? { big: `Stopped at ${this.percent}%`, amount } : { big: this.dir === 'send' ? 'Not sent' : 'Not received' };

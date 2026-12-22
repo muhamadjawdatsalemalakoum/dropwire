@@ -119,12 +119,12 @@ pub async fn send_events_through_done(stream: &mut ProgressStream) -> Vec<Progre
     seen
 }
 
-/// The bytes each Done on a send stream reports, in order: what went over the
-/// wire for that one download.
+/// The bytes each Done on a send stream reports as sent, in order: those of the
+/// files that the receiver did not have yet.
 pub fn done_bytes(seen: &[Progress]) -> Vec<u64> {
     seen.iter()
         .filter_map(|e| match e {
-            Progress::Done { stats, .. } => Some(stats.bytes),
+            Progress::Done { stats, .. } => Some(stats.bytes - stats.already),
             _ => None,
         })
         .collect()
