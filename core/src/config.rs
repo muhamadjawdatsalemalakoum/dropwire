@@ -1,6 +1,7 @@
 //! Engine configuration.
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 /// How the engine is configured at startup.
 #[derive(Debug, Clone)]
@@ -10,7 +11,16 @@ pub struct CoreConfig {
     pub data_dir: PathBuf,
     /// Where relay + discovery come from.
     pub infra: Infra,
+    /// How long a receive that lost its connection keeps trying to get it back
+    /// by itself before it ends as interrupted. Counted from the last byte that
+    /// arrived, so a long transfer on a poor network can recover any number of
+    /// times. Zero ends it at the first drop.
+    pub reconnect_for: Duration,
 }
+
+/// The app's [`CoreConfig::reconnect_for`]: long enough for a router restart, a
+/// train tunnel or a laptop carried between rooms.
+pub const RECONNECT_FOR: Duration = Duration::from_secs(30 * 60);
 
 /// Relay + discovery infrastructure selection.
 ///
@@ -69,6 +79,7 @@ impl CoreConfig {
         Self {
             data_dir: data_dir.into(),
             infra: Infra::Decentralized,
+            reconnect_for: RECONNECT_FOR,
         }
     }
 
@@ -77,14 +88,18 @@ impl CoreConfig {
         Self {
             data_dir: data_dir.into(),
             infra: Infra::N0Default,
+            reconnect_for: RECONNECT_FOR,
         }
     }
 
-    /// Loopback-only configuration (no relay/discovery), for hermetic tests.
+    /// Loopback-only configuration (no relay/discovery), for hermetic tests. A
+    /// dropped connection ends the receive at once unless the test asks for
+    /// reconnecting.
     pub fn local_only(data_dir: impl Into<PathBuf>) -> Self {
         Self {
             data_dir: data_dir.into(),
             infra: Infra::LocalOnly,
+            reconnect_for: Duration::ZERO,
         }
     }
 }

@@ -29,6 +29,7 @@ async fn relay_core(dir: &std::path::Path, relay_map: iroh::RelayMap) -> Core {
     Core::start(CoreConfig {
         data_dir: dir.to_path_buf(),
         infra: Infra::LocalRelay { relay_map },
+        reconnect_for: std::time::Duration::ZERO,
     })
     .await
     .unwrap()

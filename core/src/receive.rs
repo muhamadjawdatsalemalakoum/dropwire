@@ -1,6 +1,8 @@
 //! Receiving: parse a ticket, resume/download, export to disk.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Context};
@@ -12,7 +14,7 @@ use iroh_blobs::protocol::{ChunkRanges, GetRequest};
 use iroh_blobs::ticket::BlobTicket;
 use iroh_blobs::HashAndFormat;
 use n0_future::StreamExt;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, Notify};
 use tokio_stream::wrappers::ReceiverStream;
 use tokio_util::sync::CancellationToken;
 
@@ -35,6 +37,33 @@ fn connect_timeout(infra: &crate::Infra) -> Duration {
         crate::Infra::LocalOnly => Duration::from_secs(3),
         _ => Duration::from_secs(15),
     }
+}
+
+/// How long to wait before each try at getting a lost connection back. The last
+/// one repeats. The first is short because most drops are a blip; the rest back
+/// off so a sender that is gone for a while is not dialed all the time.
+const RECONNECT_WAITS: [u64; 6] = [1, 2, 4, 8, 15, 30];
+
+fn reconnect_wait(attempt: u32) -> Duration {
+    let last = RECONNECT_WAITS.len() - 1;
+    let i = usize::try_from(attempt.saturating_sub(1)).unwrap_or(last);
+    Duration::from_secs(RECONNECT_WAITS[i.min(last)])
+}
+
+/// What the app can ask of a running receive besides cancelling it.
+#[derive(Debug, Default)]
+pub(crate) struct Control {
+    /// The stop that is on its way is a pause: keep what arrived.
+    paused: AtomicBool,
+    /// Try to reconnect now rather than when the wait is over.
+    hurry: Notify,
+    /// Bytes arrived since this was last cleared, so the connection worked.
+    moved: AtomicBool,
+    /// How much of the transfer is here, for history to show if it stops.
+    reached: AtomicU64,
+    /// The live connection, so a test can cut it.
+    #[cfg(feature = "test-utils")]
+    conn: std::sync::Mutex<Option<iroh::endpoint::Connection>>,
 }
 
 /// Most files one transfer may list. Far above any real folder send, and low
@@ -191,6 +220,34 @@ impl Core {
         self.spawn_receive(None, ticket, dest, Some(selected)).await
     }
 
+    /// Pause a running receive: it stops, what arrived is kept, and
+    /// [`Core::resume`] carries on from there. No-op if it is not running.
+    pub async fn pause(&self, id: TransferId) {
+        let Some(control) = self.inner.receives.lock().await.get(&id).cloned() else {
+            return;
+        };
+        control.paused.store(true, Ordering::SeqCst);
+        self.cancel(id).await;
+    }
+
+    /// Try again at once on every receive waiting to reconnect (the network came
+    /// back, or the user asked), instead of when its wait is over.
+    pub async fn reconnect_now(&self) {
+        for control in self.inner.receives.lock().await.values() {
+            control.hurry.notify_waiters();
+        }
+    }
+
+    /// Cut the connection of every running receive, as a network drop would.
+    #[cfg(feature = "test-utils")]
+    pub async fn drop_connections_for_tests(&self) {
+        for control in self.inner.receives.lock().await.values() {
+            if let Some(conn) = control.conn.lock().unwrap().take() {
+                conn.close(0u32.into(), b"cut by a test");
+            }
+        }
+    }
+
     /// Start a receive: a new one, or (`resume`) one from history under its id.
     async fn spawn_receive(
         &self,
@@ -212,6 +269,7 @@ impl Core {
             .map_err(|e| CoreError::Other(anyhow!("check the folder: {e}")))??;
         let (tx, rx) = mpsc::channel(64);
         let token = CancellationToken::new();
+        let control = Arc::new(Control::default());
         {
             let mut active = self.inner.active.lock().await;
             if active.contains_key(&id) {
@@ -220,21 +278,32 @@ impl Core {
                 )));
             }
             active.insert(id, token.clone());
+            self.inner.receives.lock().await.insert(id, control.clone());
         }
 
         let core = self.clone();
-        let tx_err = tx.clone();
         tokio::spawn(async move {
-            if let Err(e) =
-                run_receive(core.clone(), id, parsed, ticket, dest, selected, tx, token).await
-            {
+            let run = Run {
+                core: core.clone(),
+                id,
+                ticket: parsed,
+                ticket_str: ticket,
+                dest,
+                selected,
+                tx: tx.clone(),
+                token,
+                control,
+                started: Instant::now(),
+            };
+            if let Err(e) = receive_until_settled(&run).await {
                 tracing::warn!("receive {id} failed: {e:#}");
                 let (code, message) = fail::describe(&e);
                 // A dropped connection has already marked the record
                 // Interrupted (resumable); anything else still running failed.
                 core.inner.catalog.lock().await.fail_if_active(id);
-                let _ = tx_err.send(Progress::Error { id, code, message }).await;
+                let _ = tx.send(Progress::Error { id, code, message }).await;
             }
+            core.inner.receives.lock().await.remove(&id);
             core.inner.active.lock().await.remove(&id);
         });
 
@@ -341,8 +410,8 @@ impl Core {
     }
 }
 
-#[allow(clippy::too_many_arguments)] // internal plumbing; bundling would not aid clarity
-async fn run_receive(
+/// Everything one receive needs, across however many connections it takes.
+struct Run {
     core: Core,
     id: TransferId,
     ticket: BlobTicket,
@@ -351,31 +420,142 @@ async fn run_receive(
     selected: Option<Vec<usize>>,
     tx: mpsc::Sender<Progress>,
     token: CancellationToken,
-) -> anyhow::Result<()> {
-    // The summary's duration covers the whole receive: connecting, downloading
-    // and saving.
-    let started = Instant::now();
+    control: Arc<Control>,
+    /// The summary's duration covers the whole receive: connecting,
+    /// downloading, any reconnecting, and saving.
+    started: Instant,
+}
+
+/// Run a receive to its end, getting a lost connection back as often as needed.
+///
+/// Only a connection that worked and then dropped is retried. A code that never
+/// connected is reported at once: the sender is offline or the code has expired,
+/// and trying for half an hour would only hide that. While it retries, the
+/// record stays Active, so clearing history leaves it alone and a crash turns it
+/// into an Interrupted one, as for any running receive.
+async fn receive_until_settled(run: &Run) -> anyhow::Result<()> {
+    let window = run.core.inner.config.reconnect_for;
+    let mut attempt: u32 = 0;
+    let mut last_moved = Instant::now();
+    loop {
+        run.control.moved.store(false, Ordering::Relaxed);
+        let Err(e) = run_receive(run).await else {
+            return Ok(());
+        };
+        if run.control.moved.load(Ordering::Relaxed) {
+            attempt = 0;
+            last_moved = Instant::now();
+        }
+        let code = fail::describe(&e).0;
+        if attempt > 0 && code == ErrorCode::AlreadyClaimed {
+            // It served this device a moment ago, so nobody else took the code:
+            // the sender stopped sharing it, or restarted.
+            interrupted(run).await;
+            return Err(e.context(fail::Stopped::new(ErrorCode::Interrupted, SHARING_STOPPED)));
+        }
+        let dropped = match code {
+            ErrorCode::Interrupted => true,
+            // Not reachable again yet.
+            ErrorCode::Unreachable => attempt > 0,
+            _ => false,
+        };
+        if !dropped {
+            return Err(e);
+        }
+        if last_moved.elapsed() >= window {
+            // Out of time. However the last try failed, this one is a receive
+            // that can be resumed, not a code that never worked.
+            run.core.inner.catalog.lock().await.set_status(
+                run.id,
+                Status::Interrupted,
+                Some(run.control.reached.load(Ordering::Relaxed)),
+            );
+            return Err(e.context(fail::Stopped::new(ErrorCode::Interrupted, CONNECTION_LOST)));
+        }
+        attempt += 1;
+        tracing::info!(
+            "receive {} lost its connection, try {attempt}: {e:#}",
+            run.id
+        );
+        run.core
+            .inner
+            .catalog
+            .lock()
+            .await
+            .set_status(run.id, Status::Active, None);
+        let wait = reconnect_wait(attempt);
+        let say = |wait: Duration| {
+            run.tx.send(Progress::Reconnecting {
+                id: run.id,
+                attempt,
+                wait_ms: u64::try_from(wait.as_millis()).unwrap_or(u64::MAX),
+            })
+        };
+        // Listening before the app is told, so a "now" sent in answer counts.
+        let hurry = run.control.hurry.notified();
+        tokio::pin!(hurry);
+        hurry.as_mut().enable();
+        let _ = say(wait).await;
+        tokio::select! {
+            _ = run.token.cancelled() => return finish_stopped(run).await,
+            _ = hurry => {}
+            _ = tokio::time::sleep(wait) => {}
+        }
+        let _ = say(Duration::ZERO).await;
+    }
+}
+
+/// Leave the receive in history as one that can be resumed.
+async fn interrupted(run: &Run) {
+    let reached = run.control.reached.load(Ordering::Relaxed);
+    run.core
+        .inner
+        .catalog
+        .lock()
+        .await
+        .set_status(run.id, Status::Interrupted, Some(reached));
+}
+
+/// One connection's worth of a receive: connect, fetch what is missing, save.
+async fn run_receive(run: &Run) -> anyhow::Result<()> {
+    let Run {
+        core,
+        id,
+        ticket,
+        dest,
+        tx,
+        token,
+        ..
+    } = run;
+    let id = *id;
     let store = &core.inner.store;
     let endpoint = core.inner.router.endpoint();
     let hf = ticket.hash_and_format();
     let hash = ticket.hash();
 
     // Connect to the provider (bounded, so an offline sender fails cleanly).
-    let conn = match tokio::time::timeout(
+    let connecting = tokio::time::timeout(
         connect_timeout(&core.inner.config.infra),
         endpoint.connect(ticket.addr().clone(), BLOBS_ALPN),
-    )
-    .await
-    {
-        Ok(Ok(c)) => c,
-        Ok(Err(e)) => return Err(CoreError::Unreachable(format!("{e:#}")).into()),
-        Err(_) => return Err(CoreError::Unreachable("connect timed out".into()).into()),
+    );
+    let conn = tokio::select! {
+        biased;
+        _ = token.cancelled() => return finish_stopped(run).await,
+        r = connecting => match r {
+            Ok(Ok(c)) => c,
+            Ok(Err(e)) => return Err(CoreError::Unreachable(format!("{e:#}")).into()),
+            Err(_) => return Err(CoreError::Unreachable("connect timed out".into()).into()),
+        },
     };
+    #[cfg(feature = "test-utils")]
+    {
+        *run.control.conn.lock().unwrap() = Some(conn.clone());
+    }
     // Track the connection path; relay→direct can upgrade after hole-punch, so we
     // watch it live and the badge reflects the *current* path during the transfer.
-    let route_state = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(route_u8(
-        detect_route(&conn),
-    )));
+    let route_state = Arc::new(std::sync::atomic::AtomicU8::new(route_u8(detect_route(
+        &conn,
+    ))));
     let _route_watch = {
         let rc = conn.clone();
         let rs = route_state.clone();
@@ -395,14 +575,14 @@ async fn run_receive(
     // Cancel works from here on, not only once the download starts.
     let (hash_seq, sizes) = tokio::select! {
         biased;
-        _ = token.cancelled() => return finish_cancelled(&core, id, &tx).await,
+        _ = token.cancelled() => return finish_stopped(run).await,
         r = fetch_sizes(&conn, &hash) => r?,
     };
     // The chosen files as a lookup table (one flag per file), so the export
     // loop checks membership in O(1). Out-of-range and repeated indices drop out.
-    let wanted: Option<Vec<bool>> = selected.map(|idx| {
+    let wanted: Option<Vec<bool>> = run.selected.as_ref().map(|idx| {
         let mut flags = vec![false; sizes.len() - 1];
-        for i in idx {
+        for &i in idx {
             if let Some(f) = flags.get_mut(i) {
                 *f = true;
             }
@@ -460,7 +640,7 @@ async fn run_receive(
             id,
             Direction::Receive,
             name.clone().unwrap_or_else(|| files_label(file_count)),
-            ticket_str,
+            run.ticket_str.clone(),
             hash.to_string(),
             Some(dest.to_string_lossy().to_string()),
             None,
@@ -530,12 +710,25 @@ async fn run_receive(
         // Throttle UI progress to ~12/s: blob progress can fire per-chunk.
         let mut last_emit = Instant::now() - Duration::from_millis(200);
         let mut reached = shown(0);
+        run.control.reached.store(reached, Ordering::Relaxed);
+        // Connected, and this much is already here (all of it from an earlier
+        // try, if there was one).
+        let _ = tx
+            .send(Progress::Transferring {
+                id,
+                offset: reached,
+                total,
+                route: route_now(),
+            })
+            .await;
         loop {
             tokio::select! {
-                _ = token.cancelled() => return finish_cancelled(&core, id, &tx).await,
+                _ = token.cancelled() => return finish_stopped(run).await,
                 item = stream.next() => match item {
                     Some(GetProgressItem::Progress(read)) => {
                         reached = shown(read);
+                        run.control.reached.store(reached, Ordering::Relaxed);
+                        run.control.moved.store(true, Ordering::Relaxed);
                         if last_emit.elapsed() >= Duration::from_millis(80) {
                             last_emit = Instant::now();
                             let _ = tx.send(Progress::Transferring { id, offset: reached, total, route: route_now() }).await;
@@ -543,10 +736,10 @@ async fn run_receive(
                     }
                     Some(GetProgressItem::Done(_stats)) => break,
                     Some(GetProgressItem::Error(e)) => {
-                        return Err(download_failed(&core, id, Some(e), reached).await)
+                        return Err(download_failed(core, id, Some(e), reached).await)
                     }
                     // The download ended without finishing.
-                    None => return Err(download_failed(&core, id, None, reached).await),
+                    None => return Err(download_failed(core, id, None, reached).await),
                 }
             }
         }
@@ -575,7 +768,7 @@ async fn run_receive(
     // together, and content already saved by an earlier receive of this same
     // transfer is left as it is. This touches the disk (and may hash existing
     // files), so it runs off the async threads.
-    let dest = std::path::absolute(&dest).unwrap_or(dest);
+    let dest = std::path::absolute(dest).unwrap_or_else(|_| dest.clone());
     std::fs::create_dir_all(&dest)
         .with_context(|| format!("could not create the folder {}", dest.display()))?;
     let wanted_files: Vec<export::Wanted> = collection
@@ -605,10 +798,10 @@ async fn run_receive(
     let transfer = id.to_string();
     for file in plan.files.iter().filter(|f| !f.present) {
         if token.is_cancelled() {
-            return finish_cancelled(&core, id, &tx).await;
+            return finish_stopped(run).await;
         }
         let verify = held.contains(&file.hash);
-        match export::save(store, &dest, file, &transfer, &token, verify).await {
+        match export::save(store, &dest, file, &transfer, token, verify).await {
             Ok(export::Saved::Written { renamed: late }) => {
                 if let Some(late) = late {
                     if renamed.len() < export::MAX_RENAMED_REPORTED {
@@ -616,7 +809,7 @@ async fn run_receive(
                     }
                 }
             }
-            Ok(export::Saved::Cancelled) => return finish_cancelled(&core, id, &tx).await,
+            Ok(export::Saved::Cancelled) => return finish_stopped(run).await,
             Err(why) => failed.push((file.name.clone(), why)),
         }
     }
@@ -626,7 +819,7 @@ async fn run_receive(
 
     let stats = TransferStats {
         bytes: total,
-        seconds: started.elapsed().as_secs_f64(),
+        seconds: run.started.elapsed().as_secs_f64(),
         renamed,
     };
     let released = {
@@ -675,6 +868,9 @@ fn files_label(count: usize) -> String {
 /// What the receiver is told when the connection drops part way.
 const CONNECTION_LOST: &str =
     "The connection to the sender was lost. Try again to pick up where it left off.";
+
+const SHARING_STOPPED: &str = "The sender stopped sharing before this finished. What arrived is \
+     kept: once they send the same files again, try again to pick up where it left off.";
 
 /// The error a receive ends with when its download fails (`None`: the
 /// download ended without finishing). A lost connection keeps the receive
@@ -728,20 +924,30 @@ async fn download_failed(
     }
 }
 
-/// End a receive the user cancelled. What it downloaded is let go: a cancel
-/// should free the space, and a new receive of the same code starts over.
-async fn finish_cancelled(
-    core: &Core,
-    id: TransferId,
-    tx: &mpsc::Sender<Progress>,
-) -> anyhow::Result<()> {
+/// End a receive the user stopped. A pause keeps what it downloaded, for
+/// [`Core::resume`]. A cancel lets it go: that should free the space, and a new
+/// receive of the same code starts over.
+async fn finish_stopped(run: &Run) -> anyhow::Result<()> {
+    let (core, id) = (&run.core, run.id);
+    let paused = run.control.paused.load(Ordering::SeqCst);
+    let (status, reached) = if paused {
+        let reached = run.control.reached.load(Ordering::Relaxed);
+        (Status::Interrupted, Some(reached))
+    } else {
+        (Status::Cancelled, None)
+    };
     core.inner
         .catalog
         .lock()
         .await
-        .set_status(id, Status::Cancelled, None);
-    store::release_receive(&core.inner.store, id).await;
-    let _ = tx.send(Progress::Cancelled { id }).await;
+        .set_status(id, status, reached);
+    let said = if paused {
+        Progress::Paused { id }
+    } else {
+        store::release_receive(&core.inner.store, id).await;
+        Progress::Cancelled { id }
+    };
+    let _ = run.tx.send(said).await;
     Ok(())
 }
 

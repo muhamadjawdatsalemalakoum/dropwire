@@ -4,8 +4,10 @@
 //! and forwards everything to the verified `irohcore` engine. No iroh-blobs types
 //! appear here — only `irohcore`'s stable API.
 
+mod activity;
 mod settings;
 mod snippets;
+mod space;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -25,6 +27,10 @@ struct AppState {
     settings: settings::Store,
     /// Text sent with "Send text", kept in the data folder while in use.
     snippets: Arc<snippets::Snippets>,
+    /// What is transferring right now (see [`activity`]).
+    activity: Arc<activity::Activity>,
+    /// The engine's data folder, where a receive keeps its working copy.
+    data_dir: PathBuf,
 }
 
 fn fp_to_string(fp: tauri_plugin_dialog::FilePath) -> Option<String> {
@@ -461,6 +467,7 @@ fn record_sources(r: &TransferRecord) -> impl Iterator<Item = &str> {
 async fn start_send(
     paths: Vec<String>,
     on_event: Channel<Progress>,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<String, String> {
     let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
@@ -481,17 +488,16 @@ async fn start_send(
             snippets.release(p, records.iter().flat_map(record_sources));
         }
     };
-    let (id, mut stream) = match started {
+    let (id, stream) = match started {
         Ok(started) => started,
         Err(e) => {
             release(held).await;
             return Err(e.to_string());
         }
     };
+    let activity = state.activity.clone();
     tauri::async_runtime::spawn(async move {
-        while let Some(p) = stream.next().await {
-            let _ = on_event.send(p);
-        }
+        forward(app, activity, id, stream, on_event).await;
         release(held).await;
     });
     Ok(id.to_string())
@@ -573,13 +579,32 @@ fn default_dest_dir() -> Result<String, String> {
     default_dest().map(|p| p.to_string_lossy().into_owned())
 }
 
-/// Pump a transfer's progress stream to the UI channel.
-fn pump(mut stream: irohcore::ProgressStream, on_event: Channel<Progress>) {
-    tauri::async_runtime::spawn(async move {
-        while let Some(p) = stream.next().await {
-            let _ = on_event.send(p);
-        }
-    });
+/// Pass a transfer's progress on to the UI until it ends, keeping
+/// [`activity::Activity`] up to date on the way.
+async fn forward(
+    app: AppHandle,
+    activity: Arc<activity::Activity>,
+    id: TransferId,
+    mut stream: irohcore::ProgressStream,
+    on_event: Channel<Progress>,
+) {
+    while let Some(p) = stream.next().await {
+        activity.note(&app, &p);
+        let _ = on_event.send(p);
+    }
+    activity.ended(&app, id);
+}
+
+/// [`forward`] a receive in the background and answer the UI with its id.
+fn pump(
+    app: AppHandle,
+    state: &AppState,
+    (id, stream): (TransferId, irohcore::ProgressStream),
+    on_event: Channel<Progress>,
+) -> String {
+    let activity = state.activity.clone();
+    tauri::async_runtime::spawn(forward(app, activity, id, stream, on_event));
+    id.to_string()
 }
 
 /// Start receiving a ticket into `dest` (or the default Downloads/Dropwire folder).
@@ -588,15 +613,11 @@ async fn start_receive(
     ticket: String,
     dest: Option<String>,
     on_event: Channel<Progress>,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<String, CommandError> {
-    let (id, stream) = state
-        .core
-        .receive(ticket, dest_or_default(dest)?)
-        .await
-        .map_err(CommandError::from)?;
-    pump(stream, on_event);
-    Ok(id.to_string())
+    let started = state.core.receive(ticket, dest_or_default(dest)?).await?;
+    Ok(pump(app, &state, started, on_event))
 }
 
 /// Start receiving only the chosen files (0-based indices into the preview list).
@@ -606,15 +627,14 @@ async fn start_receive_selected(
     dest: Option<String>,
     selected: Vec<usize>,
     on_event: Channel<Progress>,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<String, CommandError> {
-    let (id, stream) = state
+    let started = state
         .core
         .receive_selected(ticket, dest_or_default(dest)?, selected)
-        .await
-        .map_err(CommandError::from)?;
-    pump(stream, on_event);
-    Ok(id.to_string())
+        .await?;
+    Ok(pump(app, &state, started, on_event))
 }
 
 /// Resume an interrupted or failed receive from history, under the same id,
@@ -623,15 +643,48 @@ async fn start_receive_selected(
 async fn resume_transfer(
     id: String,
     on_event: Channel<Progress>,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<String, CommandError> {
     let tid: TransferId = id.parse().map_err(|_| CommandError {
         kind: "other",
         message: "This transfer is no longer in the history.".into(),
     })?;
-    let (id, stream) = state.core.resume(tid).await?;
-    pump(stream, on_event);
-    Ok(id.to_string())
+    let started = state.core.resume(tid).await?;
+    Ok(pump(app, &state, started, on_event))
+}
+
+/// Pause a running receive. What arrived is kept, and `resume_transfer`
+/// carries on from there.
+#[tauri::command]
+async fn pause_transfer(id: String, state: State<'_, AppState>) -> Result<(), String> {
+    let tid: TransferId = id.parse().map_err(|_| "invalid transfer id".to_string())?;
+    state.core.pause(tid).await;
+    Ok(())
+}
+
+/// Have every receive that is waiting to reconnect try now: the network came
+/// back, or the user pressed "Try now".
+#[tauri::command]
+async fn reconnect_now(state: State<'_, AppState>) -> Result<(), String> {
+    state.core.reconnect_now().await;
+    Ok(())
+}
+
+/// Whether `bytes` fit on the disk a receive would save to (see [`space`]).
+/// `None` when that cannot be told, which is no reason to say anything.
+#[tauri::command]
+async fn space_for(
+    dest: Option<String>,
+    bytes: u64,
+    state: State<'_, AppState>,
+) -> Result<Option<space::Space>, String> {
+    let dest = dest_or_default(dest)?;
+    let store = state.data_dir.clone();
+    // Asking a network drive can take a while.
+    tauri::async_runtime::spawn_blocking(move || space::check(&store, &dest, bytes))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// Send a one-shot control message to the sender (e.g. an instant decline).
@@ -1164,6 +1217,100 @@ fn toggle_tray_window(app: &AppHandle, at: tauri::PhysicalPosition<f64>) {
 /// there is a tray icon to bring it back from.
 static TRAY_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Quit, first asking if that would stop a transfer or a code someone is still
+/// going to use. Cmd+Q on macOS and a system shutdown do not come through here.
+fn request_quit(app: &AppHandle) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tauri_plugin_dialog::{MessageDialogButtons, MessageDialogKind};
+    static ASKING: AtomicBool = AtomicBool::new(false);
+
+    let question = app
+        .try_state::<AppState>()
+        .and_then(|s| activity::quit_question(s.activity.summary()));
+    let Some(question) = question else {
+        app.exit(0);
+        return;
+    };
+    if ASKING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let handle = app.clone();
+    app.dialog()
+        .message(question)
+        .title("Quit Dropwire?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Quit anyway".into(),
+            "Keep running".into(),
+        ))
+        .show(move |quit| {
+            ASKING.store(false, Ordering::SeqCst);
+            if quit {
+                handle.exit(0);
+            }
+        });
+}
+
+/// The first time closing the window leaves Dropwire in the tray, say so once.
+/// Otherwise the window just vanishes, and the app looks closed while it still
+/// receives.
+fn explain_tray_once(app: &AppHandle) {
+    use tauri_plugin_notification::NotificationExt;
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    if state.settings.get().tray_hint_shown {
+        return;
+    }
+    state.settings.update(|s| s.tray_hint_shown = true);
+    let place = if cfg!(target_os = "macos") {
+        "the menu bar"
+    } else {
+        "the system tray"
+    };
+    let _ = app
+        .notification()
+        .builder()
+        .title("Dropwire is still running")
+        .body(format!(
+            "Transfers and nearby devices keep working. Open it from {place}, or quit it there."
+        ))
+        .show();
+}
+
+/// Files and folders named on a command line, as full paths: "Send to" on
+/// Windows, or a file dropped on the app's icon. Options and anything that does
+/// not exist are left out.
+fn files_in_args(args: impl IntoIterator<Item = String>, cwd: &std::path::Path) -> Vec<String> {
+    args.into_iter()
+        .filter(|a| !a.starts_with('-'))
+        .map(|a| cwd.join(a))
+        .filter(|p| p.exists())
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// Files the app was opened with, until the window collects them: at launch
+/// they are known long before the page can listen for an event.
+static OPENED_WITH: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn open_with(app: &AppHandle, files: Vec<String>) {
+    if files.is_empty() {
+        return;
+    }
+    OPENED_WITH
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .extend(files);
+    let _ = app.emit_to("main", "opened-with", ());
+}
+
+/// Take the files the app was opened with (once: they are then the page's).
+#[tauri::command]
+fn take_opened_with() -> Vec<String> {
+    std::mem::take(&mut *OPENED_WITH.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
 /// Build the tray icon and its menu.
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
@@ -1183,7 +1330,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_main(app.clone()),
-            "quit" => app.exit(0),
+            "quit" => request_quit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -1238,12 +1385,14 @@ pub fn run() {
     // testing the nearby flow.
     #[cfg(desktop)]
     if std::env::var_os("DROPWIRE_DATA_DIR").is_none_or(|d| d.is_empty()) {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             // A login launch that finds Dropwire already running has nothing
             // to add; anything else is someone opening the app.
             if !argv.iter().any(|a| a == LOGIN_LAUNCH_ARG) {
                 show_main(app.clone());
             }
+            let files = files_in_args(argv.into_iter().skip(1), std::path::Path::new(&cwd));
+            open_with(app, files);
         }));
     }
     // "Start at login": the login entry launches with LOGIN_LAUNCH_ARG so the
@@ -1334,7 +1483,12 @@ pub fn run() {
                 core,
                 settings: store,
                 snippets,
+                activity: Arc::new(activity::Activity::new()),
+                data_dir,
             });
+            if let Ok(cwd) = std::env::current_dir() {
+                open_with(app.handle(), files_in_args(std::env::args().skip(1), &cwd));
+            }
 
             // A missing tray is not worth refusing to start over, but without
             // one, closing the window must quit rather than hide it for good.
@@ -1372,12 +1526,13 @@ pub fn run() {
                     api.prevent_close();
                     if keep {
                         let _ = window.hide();
+                        explain_tray_once(window.app_handle());
                     } else {
                         // With the tray off, closing the window is quitting.
                         // Letting just this window go is not enough: the hidden
                         // tray panel keeps the process alive, still serving and
                         // advertising, with no way back to the window.
-                        window.app_handle().exit(0);
+                        request_quit(window.app_handle());
                     }
                 } else if window.label() == "tray" {
                     api.prevent_close();
@@ -1420,6 +1575,10 @@ pub fn run() {
             start_receive,
             start_receive_selected,
             resume_transfer,
+            pause_transfer,
+            reconnect_now,
+            space_for,
+            take_opened_with,
             send_control,
             cancel_transfer,
             reveal_path,
@@ -1595,6 +1754,34 @@ mod tests {
         );
         assert_eq!(reveal_target("Dropwire"), Err(REVEAL_GONE.to_string()));
         assert_eq!(reveal_target(""), Err(REVEAL_GONE.to_string()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Only things that exist are taken from a command line, relative to where
+    /// it was run, and an option never counts as a file.
+    #[test]
+    fn a_command_line_yields_its_files_and_nothing_else() {
+        let dir = scratch_dir("args");
+        std::fs::create_dir_all(dir.join("a folder")).expect("dir");
+        std::fs::write(dir.join("photo.jpg"), b"x").expect("file");
+        std::fs::write(dir.join("--odd"), b"x").expect("file");
+        let full = dir.join("photo.jpg").to_string_lossy().into_owned();
+        let args = [
+            LOGIN_LAUNCH_ARG,
+            "photo.jpg",
+            "gone.txt",
+            "a folder",
+            "--odd",
+            full.as_str(),
+        ];
+        assert_eq!(
+            files_in_args(args.map(String::from), &dir),
+            [
+                full.clone(),
+                dir.join("a folder").to_string_lossy().into_owned(),
+                full.clone(),
+            ]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

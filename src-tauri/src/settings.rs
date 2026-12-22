@@ -64,6 +64,8 @@ pub struct Settings {
     /// Mirrors the system's startup list: set only after the entry was added
     /// or removed, and corrected at launch if it was changed outside the app.
     pub start_at_login: bool,
+    /// Closing the window to the tray has been explained once.
+    pub tray_hint_shown: bool,
 }
 
 impl Default for Settings {
@@ -78,6 +80,7 @@ impl Default for Settings {
             skip_code_for_trusted: false,
             tray_on_close: true,
             start_at_login: false,
+            tray_hint_shown: false,
         }
     }
 }
