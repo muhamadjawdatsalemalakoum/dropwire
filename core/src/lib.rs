@@ -21,6 +21,7 @@ mod endpoint;
 mod error;
 mod export;
 mod fail;
+mod find;
 mod identity;
 mod offer;
 mod progress;
@@ -45,6 +46,7 @@ pub use config::{CoreConfig, Infra, RECONNECT_FOR};
 pub use control::CtrlMsg;
 pub use discover::NearbyDevice;
 pub use error::{CoreError, Result};
+pub use find::{find_code, FoundCode};
 pub use offer::{IncomingOffer, OfferUpdate, OfferWithdrawn, WithdrawReason};
 pub use progress::RenamedFile;
 pub use progress::{

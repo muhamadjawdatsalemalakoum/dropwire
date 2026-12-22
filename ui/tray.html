@@ -16,17 +16,17 @@
         </svg>
       <span class="tray-name">Dropwire</span>
       <span class="grow"></span>
-      <span class="pill direct" id="tray-net">Starting…</span>
+      <span class="pill" id="tray-net">Starting…</span>
     </div>
 
     <div class="tray-drop" id="tray-drop">
       <p class="tray-drop-title">Drop to send<span>.</span></p>
-      <p class="tray-drop-sub">or paste a code with <kbd id="tray-paste-key">Ctrl</kbd>+<kbd>V</kbd></p>
+      <p class="tray-drop-sub">or paste a code with <kbd id="tray-paste-key">Ctrl+V</kbd></p>
     </div>
 
     <div class="tray-scroll">
       <div class="tray-section" id="tray-live-section" hidden>
-        <p class="label">In flight</p>
+        <p class="label">Now</p>
         <div id="tray-live" class="tray-rows"></div>
       </div>
 
@@ -43,15 +43,17 @@
 
   <template id="tpl-tray-row">
     <div class="tray-row">
-      <span class="tray-row-dir js-dir" aria-hidden="true"></span>
+      <span class="act-dir js-dir" aria-hidden="true"></span>
       <span class="tray-row-id">
         <span class="tray-row-name js-name"></span>
         <span class="tray-row-meta js-meta"></span>
       </span>
       <span class="tray-row-state js-state"></span>
+      <span class="act-bar js-bar" aria-hidden="true" hidden><span></span></span>
     </div>
   </template>
 
+  <script src="shared.js"></script>
   <script src="tray.js"></script>
 </body>
 </html>

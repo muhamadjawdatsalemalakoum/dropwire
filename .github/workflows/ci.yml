@@ -105,6 +105,30 @@ jobs:
       - name: Test
         run: cargo test -p dropwire --locked
 
+  # The window and the tray panel, in the two engines they ship in: Chromium is
+  # what Windows shows them in, WebKit what macOS and Linux do. No Rust, no build.
+  ui:
+    name: ui (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      # The version is pinned here because the app itself has no npm packages.
+      PLAYWRIGHT: "1.63.0"
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the browser
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts "playwright@$PLAYWRIGHT"
+          npx playwright install --with-deps "$BROWSER"
+
+      - name: Test
+        run: node tests/ui.cjs
+
   # Known vulnerabilities in the locked dependency tree (RustSec advisory
   # database). Fails on an advisory that affects a crate we ship.
   advisories:

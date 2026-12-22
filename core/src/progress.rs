@@ -167,6 +167,11 @@ pub enum Progress {
         /// outside it (or to a folder, or to nothing). Usually 0.
         #[serde(default)]
         skipped: usize,
+        /// How many files the code holds, and their size together.
+        #[serde(default)]
+        files: usize,
+        #[serde(default)]
+        bytes: u64,
     },
     /// Sender: a receiver started downloading file content.
     PeerJoined { id: TransferId },

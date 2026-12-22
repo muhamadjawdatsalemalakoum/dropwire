@@ -272,6 +272,8 @@ async fn run_send(
             id,
             ticket: ticket_str,
             skipped,
+            files: files_count,
+            bytes: total,
         })
         .await;
 
