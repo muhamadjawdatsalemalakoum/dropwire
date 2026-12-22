@@ -1,48 +1,58 @@
-# Contributing to Dropwire
+# Contributing
 
-Thanks for your interest! Dropwire is free, open source, and privacy-first, and contributions that
-keep it that way are very welcome.
+Thanks for looking. Bug reports, small fixes and ideas are all welcome.
 
-## Principles (please respect these)
+## Where to start
 
-- **No accounts, no telemetry, no tracking.** Don't add sign-in, analytics, crash phone-home, or
-  third-party SDKs. Privacy is the product.
-- **Serverless by default.** The app must work with no infrastructure the user runs (DHT discovery
-  + the public relay fallback). Self-hosting stays optional.
-- **One-to-one transfers.** Keep the scope focused on direct device-to-device sending.
-- **The `irohcore` boundary.** Only `core/` may depend on `iroh` / `iroh-blobs`. Everything else
-  uses `irohcore`'s stable API. This is what keeps us safe from the pre-1.0 blobs churn.
+- **Something broke?** [Open an issue](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/new/choose) with
+  what you did, what you expected and your version.
+- **Want to write code?** The [good first issues](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+  are small and explained. For anything larger, say so on the issue first, so nobody does the work twice.
+- **Wondering what exists and why?** Every part of the app has
+  [an epic](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues?q=is%3Aissue+label%3Aepic) with its history
+  and its plans.
+- **A question?** Ask in [Discussions](https://github.com/muhamadjawdatsalemalakoum/dropwire/discussions).
+- **A security problem?** Please report it [privately](SECURITY.md).
 
-## Getting set up
+## What Dropwire will not become
 
-See [`docs/DEVELOPING.md`](docs/DEVELOPING.md) for toolchain and build/run instructions.
+These are promises to the people who use it. A change that breaks one will not be merged, however good it is.
 
-## Before opening a PR
+- **No accounts, telemetry or tracking.** Not even anonymous, not even opt-out.
+- **No server we run.** The app has to work without any.
+- **One sender, one receiver.** It is not a place to publish files.
+- **Nothing without a yes.** Files are never downloaded, replaced or shown to others without being asked.
+- **Works with older versions.** Someone else's computer may not have been updated.
+
+## Working on it
+
+[docs/DEVELOPING.md](docs/DEVELOPING.md) gets you from a clone to a running app. [ARCHITECTURE.md](ARCHITECTURE.md)
+says where things live, and [docs/DESIGN.md](docs/DESIGN.md) how the interface thinks.
+
+A few habits keep the code easy to change:
+
+- Only `core/` may use `iroh` and `iroh-blobs`.
+- The interface has no build step and no packages. Text from another device is set as text, never as HTML.
+- A fix comes with a test that fails without it.
+- Write messages for the person reading them: what happened, and what to do now.
+
+Before you open a pull request, run what CI runs:
 
 ```sh
 cargo fmt --all
-cargo clippy -p irohcore --all-targets --features test-utils --locked -- -D warnings
-cargo clippy -p dropwire --all-targets --locked -- -D warnings
-cargo test   -p irohcore --features test-utils --locked
-cargo test   -p dropwire --locked
+cargo clippy --workspace --all-targets --features irohcore/test-utils --locked -- -D warnings
+cargo test --workspace --features irohcore/test-utils --locked
+node tests/ui.cjs
 ```
 
-These are the checks CI runs on Windows, macOS and Linux. CI also checks the engine on the
-minimum Rust version in `Cargo.toml` and scans `Cargo.lock` against the RustSec advisory database. Keep `--features test-utils`: without it the nearby consent and
-relay suites are compiled out and the test run still reports success.
+`test-utils` matters: without it the consent and relay suites are left out, and the run still reports success.
 
-- Keep changes focused; match the surrounding style.
-- If you touch the transfer/resume path, add or update a test in `core/tests/`.
-- If you change a flagged `VERIFY` spot (see `ARCHITECTURE.md` §13), note what you confirmed.
+## Pull requests
 
-## Licensing
+- One change per pull request. Say what someone will notice, and how you checked it.
+- Link the issue (`Closes #123`). If there is none, the description should explain the problem.
+- Add a line to `CHANGELOG.md` under Unreleased when people will notice the change.
+- Screenshots help for anything visible, in both themes.
 
-Dropwire is dual-licensed **MIT OR Apache-2.0**. By contributing, you agree your contributions are
-licensed under the same terms.
-
-## Reporting bugs / security issues
-
-- Regular bugs: open an issue with steps to reproduce.
-- Security vulnerabilities: **do not** open a public issue. Report privately via
-  [GitHub private vulnerability reporting](https://github.com/muhamadjawdatsalemalakoum/dropwire/security/advisories/new).
-  [`SECURITY.md`](SECURITY.md) covers what to do if that form is not available to you.
+By contributing you agree that your work is licensed like the rest of Dropwire, [MIT](LICENSE-MIT) or
+[Apache-2.0](LICENSE-APACHE), and that you follow the [code of conduct](CODE_OF_CONDUCT.md).

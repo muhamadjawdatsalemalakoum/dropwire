@@ -1,5 +1,5 @@
 // The shipped window and tray panel in a real browser, against a scripted
-// shell. Sockets and storage are tested for real in core/tests.
+// shell, and the website. Sockets and storage are tested for real in core/tests.
 //
 //   node tests/ui.cjs [part of a name]
 //
@@ -9,7 +9,7 @@
 const playwright = require('playwright');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { readFileSync, readdirSync } = require('node:fs');
+const { existsSync, readFileSync, readdirSync } = require('node:fs');
 
 const ROOT = path.join(__dirname, '..');
 const read = (name) => readFileSync(path.join(ROOT, name), 'utf8');
@@ -665,13 +665,54 @@ const tests = {
     assert.deepEqual(await t.run(() => stub.broadcasts), [['tray-code', 'the message with blobcode in it']]);
     await t.close();
   },
+
+  async 'website: every page, the demo, nothing from elsewhere'(browser) {
+    const pages = ['index.html', '404.html', ...readdirSync(path.join(ROOT, 'www/guides')).map((f) => 'guides/' + f)];
+    for (const width of [390, 1280]) {
+      const page = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: 'reduce' });
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.route('**/*', (route) => {
+        const url = new URL(route.request().url());
+        const file = path.join(ROOT, 'www', url.pathname.replace('/dropwire', ''));
+        if (url.host !== 'localhost' || !existsSync(file)) { errors.push('asked for ' + url); return route.abort(); }
+        return route.fulfill({ path: file });
+      });
+      for (const name of pages) {
+        await page.goto('http://localhost/dropwire/' + name);
+        const [wide, broken] = await page.evaluate(async () => {
+          const images = [...document.images];
+          images.forEach((i) => { i.loading = 'eager'; });
+          await Promise.all(images.map((i) => i.decode().catch(() => {})));
+          const missing = [...document.querySelectorAll('a[href^="#"]')].filter((a) => !document.querySelector(a.getAttribute('href')));
+          return [document.documentElement.scrollWidth > innerWidth, [...images.filter((i) => !i.naturalWidth), ...missing].map((e) => e.outerHTML)];
+        });
+        assert(!wide, `${name} is wider than ${width} px`);
+        assert.deepEqual(broken, [], name);
+      }
+      // With motion off the finished transfer is there at once.
+      await page.goto('http://localhost/dropwire/index.html');
+      assert.equal(await page.textContent('#demo-pct'), 'Sent');
+      await page.click('#demo-go');
+      await page.waitForFunction(() => document.getElementById('demo').dataset.phase === 'live');
+      await page.click('#demo-go');
+      assert.equal(await page.getAttribute('#demo', 'data-phase'), 'lost');
+      await page.waitForFunction(() => document.getElementById('demo').dataset.phase === 'live');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  },
 };
 
 (async () => {
   for (const file of ['ui/index.html', 'ui/app.css', 'ui/app.js', 'www/index.html', 'www/styles.css']) {
     assert.doesNotMatch(read(file), /surreal[ -]experience|horizon(?:-narrow)?\.webp/i, file);
   }
-  assert.equal(read('ui/transfer.svg'), read('www/transfer.svg'));
+  // The website shares these with the app, and offers this version.
+  for (const file of ['transfer.svg', 'wire.js']) assert.equal(read('ui/' + file), read('www/' + file), file);
+  const downloads = read('www/index.html').match(/releases\/download\/\S+?(?=")/g);
+  assert.equal(downloads.length, 5);
+  for (const url of downloads) assert(url.startsWith(`releases/download/v${VERSION}/`) && url.split(VERSION).length === 3, url);
   // The shell's content policy: nothing inline, nothing from elsewhere.
   for (const file of readdirSync(path.join(ROOT, 'ui')).filter((f) => f.endsWith('.html'))) {
     assert.doesNotMatch(read('ui/' + file), /<script(?![^>]*\ssrc=)|\sstyle="|\son\w+="|(?:src|href)="https?:/i, file);

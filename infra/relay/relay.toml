@@ -1,7 +1,5 @@
 # Dropwire self-hosted relay config (iroh-relay, built with --features server).
-# See ARCHITECTURE.md §6.1. Fields map 1:1 to the iroh-relay `Config` struct.
-# VERIFY (ARCHITECTURE.md §13.7): confirm the [limits] table shape against the
-# pinned iroh-relay version before relying on the caps.
+# The fields are those of the `Config` struct in iroh-relay 1.1.0 (src/main.rs).
 
 enable_relay = true
 enable_quic_addr_discovery = true

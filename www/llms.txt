@@ -1,44 +1,42 @@
 # Dropwire
 
-Dropwire is a free, open-source, peer-to-peer file transfer app for Windows, macOS, and Linux. It sends files directly device to device, end-to-end encrypted (QUIC/TLS 1.3), with no accounts and no servers holding your files. It works across the internet, not just on a local network.
+Dropwire is a free, open-source desktop app for Windows, macOS and Linux that sends files straight from one computer to another. Transfers are end-to-end encrypted (QUIC, TLS 1.3), need no account, and are never stored on a server. It works across the internet and on a local network.
 
 ## Quick facts
-- Free forever: no trial, paywall, file-size limit, or ads
-- Privacy-first: end-to-end encrypted; no accounts, no trackers, no analytics
-- Peer-to-peer: files go directly device-to-device, and devices find each other over the public Mainline DHT. n0's free public relay (from the team behind iroh) is a fallback only: it forwards encrypted bytes and cannot read or store files. The project runs no servers of its own
-- Works across the internet, not LAN-only
-- Open source: dual-licensed MIT OR Apache-2.0; audit, build, or fork it
-- Current version: 1.1.0 (Tauri desktop app)
-- [Dropwire 1.1.0 release notes](https://akoum.me/blog/dropwire-1-1-release-notes)
-- [Desktop screenshots, downloads and FAQ](https://akoum.me/products/dropwire)
+- Free: no trial, paid tier, file-size limit or ads
+- Private: no account, no trackers, no analytics, nothing sent home
+- Peer-to-peer: devices find each other over the public Mainline DHT. When two networks do not allow a direct connection, n0's public relay (n0 makes iroh) passes on encrypted bytes it cannot read. The project runs no servers of its own
+- Open source: MIT OR Apache-2.0
+- Current version: 2.0.0, which works with every 1.x version
+- Installers are not code-signed yet, so Windows and macOS warn on the first start. There is no phone app
+- [Dropwire 2.0 release notes](https://akoum.me/blog/dropwire-2)
+- [Screenshots, downloads and questions](https://akoum.me/products/dropwire)
 
 ## How it works
-1. Pick a file, several files, or a folder (drag them in or browse)
-2. Share the one-time transfer code (the recipient pastes it into Receive), or tap a nearby device on the same network
-3. Recipient previews names/sizes/count (verified by the code), accepts, and receives it, end-to-end encrypted
+1. Drop files or folders on the window, choose them, or paste what was copied in the file manager
+2. Copy the message and send it to one person. It holds the code and says where to get Dropwire. On the same network, choose the nearby computer instead
+3. The receiver pastes the message, sees every name and size, ticks what to take, and accepts
 
-## Key features
-- Nearby devices: apps on the same network discover each other over mDNS and appear as one-tap targets, so no code is needed locally. Both sides confirm before anything moves, and each shows a short pairing code to compare aloud. With nearby sharing off, the device stops advertising and refuses incoming requests
-- One code, one recipient: the code works for the first device that connects; others are refused. It only works while the sender is sharing: once they cancel, dismiss the send, or quit, the code stops working, and they can resend from their history
-- Preview before accept: see what's incoming before any byte downloads
-- Direct vs relayed badge: live indicator of how the transfer is travelling
-- Resumable transfers; multiple transfers at once; take only the files you want
-- History stays on your device only, with a detail view per transfer: peer, code, route, timing, per-file breakdown, verified file list
-- A desktop app, not a web page in a window: a resizable window with its own title bar on all three platforms
-- Tray: closing the window keeps Dropwire reachable; the tray icon reports state and its panel takes a dropped file or a pasted code, then opens the main window on it
-- Trusted devices: a device is remembered after a transfer with it completes and can optionally skip the consent step; trust grants nothing on its own, since they still confirm on their side and you still see the file list before anything is saved
-- Send text: send a snippet or the clipboard as a transfer, over the same encrypted path
-- Notifications for three events only: a transfer finished, an offer arrived while you were away, and a failure that needs a decision. Progress never notifies
+## What it does
+- One code, one receiver: the first device that opens a code takes it, and others are refused. The code works while the sender is sharing
+- Reconnects by itself for up to 30 minutes after the last byte. Interrupted and paused transfers resume later from where they were, also after closing the app or a power cut
+- Every block is checked on arrival, and a file appears in the folder only when it is complete. Files that are already there are never replaced
+- Nearby computers on the same network show up by themselves (mDNS). Both sides confirm, and both see a short code to compare. Turned off, the computer is neither visible nor looking
+- Shows the speed of the whole transfer as a line between the two computers, the time left, and whether the connection is direct or relayed
+- Keeps the computer awake while something is moving, shows progress in the taskbar or dock, and asks before quitting during a transfer
+- Tray or menu bar panel, Activity with search, light and dark themes, full keyboard use, reduced motion
+- Sends text and pictures from the clipboard too
 
 ## How it compares
-- vs WeTransfer: WeTransfer uploads files to its servers and limits file size; Dropwire sends peer-to-peer with no upload and no size limit, free
-- vs Send Anywhere: Send Anywhere is closed-source with a paid tier; Dropwire is open source and free forever
-- vs Snapdrop / AirDrop / LocalSend: those are LAN-only (AirDrop also Apple-only). Dropwire does the same nearby-device flow on a local network AND works across the internet with a code, so one app covers both
+- WeTransfer and similar services upload files to their servers and limit the size. Dropwire uploads nothing and has no limit, but both computers must be on during the transfer
+- LocalSend works on a local network, and AirDrop between Apple devices. Dropwire works on a network and across the internet, between Windows, macOS and Linux
+- Magic Wormhole is a command-line tool with a similar idea. Dropwire is a desktop app
 
 ## Links
 - Website: https://muhamadjawdatsalemalakoum.github.io/dropwire/
 - Repository: https://github.com/muhamadjawdatsalemalakoum/dropwire
-- Releases / downloads: https://github.com/muhamadjawdatsalemalakoum/dropwire/releases
+- Downloads: https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest
+- What others can see: https://github.com/muhamadjawdatsalemalakoum/dropwire/blob/main/docs/PRIVACY.md
+- How it is built: https://github.com/muhamadjawdatsalemalakoum/dropwire/blob/main/ARCHITECTURE.md
 - Built on iroh: https://www.iroh.computer/
-- License: MIT OR Apache-2.0
-- Author: Muhamad J. Akoum (https://www.linkedin.com/in/akoum/)
+- Made by Muhamad J. Akoum: https://akoum.me

@@ -1,56 +1,57 @@
-# Security Policy
+# Security
 
-Dropwire is a security- and privacy-sensitive product. We take reports seriously.
+Dropwire moves private files between people who trust it to. Reports are taken seriously, and credited if you like.
 
-## Reporting a vulnerability
+## Reporting a problem
 
-**Please do not open public issues for security problems.** Report privately through
-**[GitHub private vulnerability reporting](https://github.com/muhamadjawdatsalemalakoum/dropwire/security/advisories/new)**
-(the repo's *Security → Report a vulnerability* button) with details and, if possible, a proof of
-concept. We'll acknowledge within a few days and keep you updated through to a fix and coordinated
-disclosure.
+**Please don't open a public issue.** Use
+[private vulnerability reporting](https://github.com/muhamadjawdatsalemalakoum/dropwire/security/advisories/new)
+(*Security → Report a vulnerability*). Say what you found, how to reproduce it and which version you used. You
+should hear back within a few days, and you will be kept up to date until a fix is out.
 
-If that link does not show you a report form, start a
-[Discussion](https://github.com/muhamadjawdatsalemalakoum/dropwire/discussions) that only says you
-have a security report and asks a maintainer to contact you. Leave every detail of the problem out
-of it. A maintainer will open a private security advisory and invite you to it, and the details go
-there.
-
-## What Dropwire guarantees
-
-- **End-to-end encryption.** Connections use QUIC with TLS 1.3 (via `rustls`). Data is encrypted
-  between the two devices; intermediaries cannot read it.
-- **No server holds your files.** Transfers are peer-to-peer. When a direct connection can't be
-  made, traffic falls back to a relay that **only forwards already-encrypted packets**. It cannot
-  decrypt them, and Dropwire runs no relay of its own (it uses n0's public iroh relays).
-- **No accounts, no tracking.** There is no sign-in, no telemetry, and no analytics. Identity is a
-  per-device public key; the only capability shared is the per-transfer ticket.
-
-## Trust boundary
-
-The transfer **ticket** is the capability: anyone who has it can fetch that content while the
-sender is serving it. Treat it like a one-time password and share it only with the intended
-recipient.
-
-## Known limitations (be honest)
-
-- **No third-party security audit yet.** The underlying QUIC/TLS/`rustls` stack is widely vetted
-  upstream, but iroh's own handshake/relay code and Dropwire's glue have not been independently
-  audited. An audit is on the roadmap before any "enterprise-ready" claim.
-- The discovery layer publishes a signed record (device public key → relay address) to the public
-  Mainline DHT so peers can find you. It contains no file data, but it is, by design, public.
+If you can't use that form, start a [discussion](https://github.com/muhamadjawdatsalemalakoum/dropwire/discussions)
+that only says you have a security report. Leave the details out. A maintainer will invite you to a private
+advisory.
 
 ## Supported versions
 
 | Version | Supported |
-| ------- | --------- |
-| 1.x (latest release) | Yes |
-| 0.x and the 0.3.0 betas | No: please update to 1.x |
+| --- | --- |
+| 2.x, the latest release | Yes |
+| 1.x and earlier | No. Please update; 2.x works with 1.x on the other side |
 
-Security fixes land on `main` and ship in the next 1.x release, so only the latest release is
-supported. Every release since 1.0.0 lists a `SHA256SUMS` file and a signed build-provenance
-attestation, so you can check an installer came from this repository's release workflow:
-`gh attestation verify <file> --repo muhamadjawdatsalemalakoum/dropwire`.
+Fixes go into the next release. There is no automatic update yet
+([#79](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/79)), so watch the repository's releases if you
+depend on it.
 
-Pinned dependencies of note: `iroh 1.0`, `iroh-blobs 0.10x` (pre-1.0, wrapped behind our
-`irohcore` API so its changes never reach the app).
+## What Dropwire protects
+
+- **Contents.** Files are encrypted between the two devices with QUIC and TLS 1.3. A relay, when one is needed,
+  passes on bytes it cannot read.
+- **Identity.** A code names the sender's key, and the connection is only made to that key.
+- **Integrity.** Names, sizes and contents are covered by the BLAKE3 hash in the code, and checked block by block.
+- **The receiver's disk.** Names from the sender are cleaned, nothing is replaced, and nothing is downloaded before
+  it is accepted. Received files carry the system's "from the internet" mark.
+- **The sender's disk.** Only what was chosen is served, to one device, while it is shared. Links that point outside
+  a chosen folder are left out.
+
+## What it does not
+
+- **A code is a key.** Whoever uses it first can take what it holds. Send it the way you would send a password.
+- **Being online is visible.** This device's public key and relay are in the public DHT while the app is open. See
+  [docs/PRIVACY.md](docs/PRIVACY.md).
+- **Nobody independent has audited it.** The TLS and QUIC libraries are widely used. Dropwire's own code and iroh's
+  relay protocol have not had an outside review.
+- **The installers are not signed yet** ([#97](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/97)).
+  Every release has checksums and a build attestation instead:
+
+```sh
+gh attestation verify <file> --repo muhamadjawdatsalemalakoum/dropwire
+```
+
+## Known advisories
+
+CI checks the dependencies against the RustSec database on every change. One entry is open and does not apply:
+`glib` 0.18, which Tauri uses on Linux, has a flaw in `VariantStrIter`
+([GHSA-wrw7-89jp-8q8g](https://github.com/advisories/GHSA-wrw7-89jp-8q8g)). Nothing in Dropwire or its dependencies
+calls it. It goes away when Tauri moves to a newer GTK.

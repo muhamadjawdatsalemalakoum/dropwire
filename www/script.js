@@ -66,84 +66,23 @@
 })();
 
 /* =========================================================================
-   Lightbox: tap a screenshot to view it full-size. Native <dialog> gives us
-   the focus trap, Esc-to-close, and backdrop for free. Progressive: if the
-   browser lacks <dialog>.showModal, the screenshots simply stay inline.
+   Point the first button at the installer for this visitor's system, and mark
+   it in the list. Read here and nowhere else: nothing is sent.
    ========================================================================= */
 (function () {
   "use strict";
-  var lb = document.getElementById("lightbox");
-  if (!lb || typeof lb.showModal !== "function") return;
-  var lbImg = lb.querySelector(".lightbox-img");
-  var closeBtn = lb.querySelector(".lightbox-close");
-  var shots = document.querySelectorAll(
-    "#see .shot-media img, #see .install-pair img"
-  );
-  if (!shots.length) return;
-
-  function openShot(img) {
-    lbImg.src = img.currentSrc || img.src;
-    lbImg.alt = img.alt || "";
-    lb.showModal();
-    document.documentElement.style.overflow = "hidden"; // lock scroll
-    closeBtn.focus();
-  }
-
-  Array.prototype.forEach.call(shots, function (img) {
-    img.setAttribute("role", "button");
-    img.setAttribute("tabindex", "0");
-    img.setAttribute("aria-label", "View larger: " + (img.alt || "screenshot"));
-    img.addEventListener("click", function () {
-      openShot(img);
-    });
-    img.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        openShot(img);
-      }
-    });
-  });
-
-  closeBtn.addEventListener("click", function () {
-    lb.close();
-  });
-  // Click the dim area (or the image itself) to dismiss.
-  lb.addEventListener("click", function (e) {
-    if (e.target === lb || e.target === lbImg) lb.close();
-  });
-  // Fires on Esc (native) and on close(): restore scroll + free the image.
-  lb.addEventListener("close", function () {
-    document.documentElement.style.overflow = "";
-    lbImg.removeAttribute("src");
-  });
-})();
-
-/* =========================================================================
-   Demo video, click-to-load. Nothing from YouTube loads until the visitor
-   presses play, so the page stays tracker-free on load. Swaps in the
-   privacy-friendly youtube-nocookie player only on click.
-   ========================================================================= */
-(function () {
-  "use strict";
-  var wraps = document.querySelectorAll(".video-embed[data-yt]");
-  if (!wraps.length) return;
-  Array.prototype.forEach.call(wraps, function (wrap) {
-    var btn = wrap.querySelector(".video-embed-btn");
-    if (!btn) return;
-    btn.addEventListener("click", function () {
-      var id = wrap.getAttribute("data-yt");
-      if (!id) return;
-      var iframe = document.createElement("iframe");
-      iframe.src =
-        "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&rel=0";
-      iframe.title = "Dropwire demo video";
-      iframe.allow =
-        "autoplay; encrypted-media; picture-in-picture; web-share; fullscreen";
-      iframe.setAttribute("allowfullscreen", "");
-      iframe.loading = "lazy";
-      wrap.innerHTML = "";
-      wrap.appendChild(iframe);
-      iframe.focus();
-    });
-  });
+  var get = document.getElementById("get");
+  if (!get) return;
+  var ua = navigator.userAgent;
+  var os = /android|iphone|ipad|mobile/i.test(ua) ? null
+    : /windows/i.test(ua) ? "windows"
+      : /mac/i.test(ua) ? "mac"
+        : /linux|x11/i.test(ua) ? "linux" : null;
+  var card = os && document.querySelector('.system[data-os="' + os + '"]');
+  if (!card) return;
+  card.classList.add("yours");
+  var link = card.querySelector(".btn");
+  get.textContent = os === "linux" ? "Download for Linux" : link.textContent;
+  // Linux has three kinds of package, so that one goes to the list.
+  if (os !== "linux") get.href = link.href;
 })();

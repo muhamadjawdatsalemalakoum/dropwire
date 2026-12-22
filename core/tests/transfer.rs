@@ -69,7 +69,7 @@ async fn roundtrip_folder() {
     );
 }
 
-/// Resume across an interruption, the critical correctness test (ARCHITECTURE.md §12).
+/// Resume across an interruption, the critical correctness test.
 ///
 /// Determinism: instead of guessing a wall-clock cancel delay, we drive the first
 /// receive until a `Transferring` event reports real bytes (but not all of them),

@@ -37,22 +37,19 @@ body:
     id: version
     attributes:
       label: Dropwire version
-      description: Shown in Settings → About, next to Dropwire (for example 1.0.0).
+      description: Shown at the bottom right of the window (for example 2.0.0).
     validations:
       required: true
   - type: input
-    id: release
+    id: other-version
     attributes:
-      label: Release you downloaded
-      description: >-
-        The tag from the Releases page, if you know it (for example v1.0.0).
-        Every 0.3.0 beta shows 0.3.0 in Settings, so this is how those builds are told apart.
-      placeholder: v1.0.0
+      label: Version on the other computer
+      description: If it happens during a transfer and you know it.
   - type: dropdown
     id: connection
     attributes:
       label: Connection type (if this is a transfer problem)
-      description: The badge shown on the transfer card.
+      description: The label next to the percentage.
       options:
         - Direct
         - Relayed

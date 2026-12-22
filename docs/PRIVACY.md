@@ -1,35 +1,42 @@
 # Privacy
 
-Short version: **Dropwire collects nothing.** No accounts, no analytics, no phone-home, no ads.
+**Dropwire collects nothing.** No account, no analytics, no crash reports, no ads. The app connects to the
+network to find the other computer and to move your files, and for nothing else.
 
-## What never leaves your device
+## What stays on your computer
 
-- **Your files**: they go directly to the recipient's device, end-to-end encrypted. Dropwire has
-  no cloud and stores no copies anywhere.
-- **Your transfer history**: kept in a local file (`transfers.json`) in the app's data folder, on
-  your machine only.
-- **Your identity key**: a per-device keypair (`node.key`), generated locally, never uploaded.
+- **Your files.** They go to the other person and nowhere else. No copy is kept anywhere on the way.
+- **Your history.** What Activity shows is a file on your computer. **Clear history** deletes it.
+- **Your key.** It identifies this device to others and never leaves it.
+- **Your clipboard.** Dropwire looks at it when you paste, and at no other time. Text and pictures you send
+  from it are kept until nothing can use them any more, or until you clear the history.
+- **Your settings** and the devices you chose to remember.
 
-## What is visible, and to whom
+## What others can see
 
-- **Discovery (public DHT):** so a recipient can find you by your device's public key, Dropwire
-  publishes a small *signed* record to the public Mainline DHT mapping `your public key → a relay
-  address`. It contains **no file data and no personal data**. Like all DHT records, it is
-  public while you're online, and it expires on its own a while after you go offline.
-- **Relay fallback:** if a direct device-to-device connection can't be established, encrypted
-  packets are routed through the public iroh relay network. The relay sees encrypted bytes and the
-  two endpoints' addresses; it **cannot read your files** and stores nothing. Dropwire runs no relay
-  of its own. The app shows a "direct" vs "relayed" badge so you always know.
+| Who | What they can see | What they can't |
+| --- | --- | --- |
+| **The person you send to** | The files you offer, your device's name (if you use Nearby), your IP address when the connection is direct | Anything else on your computer |
+| **People on your network, while Nearby is on** | Your device's name, its public key and its operating system | What you send, to whom, or that you do |
+| **The public DHT** | A signed record of your public key and the relay you can be reached at, while the app is open | Your IP address, your name, any file |
+| **A relay, when no direct path can be made** | Both computers' IP addresses, and how much passes between them | Names or contents of files |
 
-## No tracking
+Relays are run by [n0](https://n0.computer), who make the networking library Dropwire is built on. Dropwire
+runs no servers. The badge on every transfer says whether it is direct or relayed.
 
-There is no telemetry, no crash reporting that phones home, no usage analytics, and no third-party
-SDKs. The desktop app makes no network connections except those required to find your peer and move
-your bytes.
+A code holds your device's public key and the addresses it can be reached at. Give it to the person it is
+meant for.
 
-## Your control
+Turn **Nearby** off and your device neither announces itself nor looks for others.
 
-Everything is local and inspectable (Dropwire is open source). Text you send with "Send text" is
-kept as a small file in the app's data folder so you can resend it from Activity, and Clear history
-deletes it. Delete the app's data folder and nothing remains. There is no account to close because
-there is no account.
+## Removing everything
+
+Uninstall the app and delete its data folder:
+
+| System | Folder |
+| --- | --- |
+| Windows | `%APPDATA%\app.dropwire.desktop` |
+| macOS | `~/Library/Application Support/app.dropwire.desktop` |
+| Linux | `~/.local/share/app.dropwire.desktop` |
+
+There is no account to close.

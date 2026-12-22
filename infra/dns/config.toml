@@ -1,8 +1,9 @@
-# Dropwire self-hosted discovery (iroh-dns-server, pkarr). See ARCHITECTURE.md §6.2.
-# VERIFY (ARCHITECTURE.md §13.7): confirm cert_mode / sub-struct fields against the
-# pinned iroh-dns-server version.
+# Dropwire self-hosted discovery (iroh-dns-server, pkarr).
+# The fields are those of iroh-dns-server 1.1.0 (config.prod.toml, src/config.rs).
 
-pkarr_put_rate_limit = "smart"
+# Limits by the address that connects. "smart" trusts X-Forwarded-For, which anyone
+# can set: use it only behind a reverse proxy that overwrites the header.
+pkarr_put_rate_limit = "simple"
 
 [https]
 port = 443

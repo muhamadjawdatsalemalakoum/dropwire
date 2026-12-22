@@ -79,8 +79,6 @@ pub async fn build(secret_key: SecretKey, infra: &Infra) -> Result<Endpoint> {
             use iroh::{RelayConfig, RelayMap, RelayUrl};
 
             let relay: RelayUrl = relay_url.parse().context("parse relay url")?;
-            // VERIFY (ARCHITECTURE.md §13): RelayConfig::from(RelayUrl) + with_auth_token,
-            // and RelayMap::from_iter — confirm constructors against docs.rs/iroh/1.0.0.
             let relay_cfg = RelayConfig::from(relay).with_auth_token(relay_token.clone());
             let relay_map = RelayMap::from_iter([relay_cfg]);
 
