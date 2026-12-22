@@ -15,12 +15,12 @@ authors = ["Dropwire contributors"]
 # 1.91). Raise it whenever those pins move to a release that needs a newer rustc.
 rust-version = "1.91"
 
-# Pinned exactly: iroh core is stable (1.0); iroh-blobs is pre-1.0 (0.10x line) and
+# Pinned exactly: iroh core is stable (1.x); iroh-blobs is pre-1.0 (0.10x line) and
 # wrapped behind the `irohcore` crate so its churn never leaks past one boundary.
 [workspace.dependencies]
-iroh = "=1.0.2"
+iroh = "=1.1.0"
 iroh-blobs = "=0.103.1"
-# Mainline-DHT (pkarr) discovery lives in its own crate in iroh 1.0 (independently
+# Mainline-DHT (pkarr) discovery lives in its own crate in iroh 1.x (independently
 # versioned; depends on iroh ^1.0.0). This is our default, serverless discovery.
 iroh-mainline-address-lookup = "0.4.0"
 n0-future = "0.3"
@@ -39,7 +39,9 @@ data-encoding = "2"
 url = "2"
 
 [profile.release]
-opt-level = "z"
+# Speed over size: a transfer over loopback is about an eighth faster than with
+# "z" (279 against 247 MB/s), for 5 MB more on disk.
+opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
