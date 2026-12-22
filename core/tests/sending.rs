@@ -390,3 +390,38 @@ async fn editing_a_shared_file_ends_the_send() {
         "and it stays refused"
     );
 }
+
+/// A folder of thousands of small files reports its progress a few times a
+/// second, not once per file, and still ends at 100%.
+#[tokio::test(flavor = "multi_thread")]
+async fn preparing_many_files_reports_now_and_then() {
+    const FILES: usize = 3000;
+    let data = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let folder = work.path().join("many");
+    std::fs::create_dir(&folder).unwrap();
+    for n in 0..FILES {
+        std::fs::write(folder.join(format!("{n}.txt")), n.to_string()).unwrap();
+    }
+    let core = local_core(data.path()).await;
+    let started = std::time::Instant::now();
+    let (_id, mut stream) = core.send(folder).await.unwrap();
+    let mut updates = Vec::new();
+    loop {
+        match stream.next().await.expect("the send ended early") {
+            Progress::Importing { done, total, .. } => updates.push((done, total)),
+            Progress::Ready { .. } => break,
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+    // The first, the last, and at most ten a second in between.
+    let most = 3 + (started.elapsed().as_millis() / 100) as usize;
+    assert!(
+        updates.len() <= most,
+        "{} updates, at most {most}",
+        updates.len()
+    );
+    let (done, total) = *updates.last().unwrap();
+    assert_eq!(done, total);
+    assert!(updates.is_sorted_by_key(|(done, _)| *done));
+}

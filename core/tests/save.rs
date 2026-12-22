@@ -249,6 +249,125 @@ async fn a_folder_sent_again_with_new_content_lands_in_a_numbered_folder() {
     assert_no_leftovers(&out);
 }
 
+/// The app went away while a folder was being saved (a crash, a power cut, the
+/// system shutting down). That leaves an empty file under a real name and a
+/// hidden, half-written one. The next start removes both, and Resume finishes
+/// the same folder instead of saving all of it again as "pics (1)".
+#[tokio::test(flavor = "multi_thread")]
+async fn a_save_cut_short_is_cleaned_up_and_finished() {
+    let work = tempfile::tempdir().unwrap();
+    let send_data = tempfile::tempdir().unwrap();
+    let recv_data = tempfile::tempdir().unwrap();
+    let pics = work.path().join("pics");
+    std::fs::create_dir_all(&pics).unwrap();
+    std::fs::write(pics.join("a.bin"), make_payload(40_000)).unwrap();
+    std::fs::write(pics.join("b.bin"), make_payload(32 * 1024 * 1024)).unwrap();
+    let out = work.path().join("out");
+
+    let sender = local_core(send_data.path()).await;
+    let (_sid, mut ss) = sender.send(pics.clone()).await.unwrap();
+    let ticket = wait_ready(&mut ss).await;
+
+    // An unfinished receive in the history.
+    let receiver = local_core(recv_data.path()).await;
+    let (rid, mut rs) = receiver.receive(ticket, out.clone()).await.unwrap();
+    while let Some(ev) = rs.next().await {
+        match ev {
+            Progress::Transferring { offset, .. } if offset > 1024 * 1024 => break,
+            Progress::Done { .. } => panic!("finished before it could be interrupted"),
+            Progress::Error { message, .. } => panic!("receive error: {message}"),
+            _ => {}
+        }
+    }
+    receiver.shutdown().await.unwrap();
+    while rs.next().await.is_some() {}
+    drop(rs);
+
+    // What a crash leaves behind while "b.bin" is being saved.
+    let saved = out.join("pics");
+    std::fs::create_dir_all(&saved).unwrap();
+    std::fs::copy(pics.join("a.bin"), saved.join("a.bin")).unwrap();
+    let temp = saved.join(format!(".dropwire-{rid}-1.part"));
+    std::fs::write(&temp, make_payload(1024)).unwrap();
+    std::fs::write(saved.join("b.bin"), b"").unwrap();
+    let notes = recv_data.path().join("saving");
+    std::fs::create_dir_all(&notes).unwrap();
+    let note = serde_json::json!({ "temp": temp, "target": saved.join("b.bin"), "dest": out });
+    std::fs::write(notes.join(rid.to_string()), format!("{note}\n")).unwrap();
+
+    let receiver = local_core(recv_data.path()).await;
+    let (_, mut rs) = receiver.resume(rid).await.unwrap();
+    let stats = wait_stats(&mut rs).await;
+    assert!(stats.renamed.is_empty(), "{:?}", stats.renamed);
+    assert_no_leftovers(&out);
+    let mut all = walk(&out);
+    all.sort();
+    assert_eq!(
+        all,
+        [saved.clone(), saved.join("a.bin"), saved.join("b.bin")]
+    );
+    for name in ["a.bin", "b.bin"] {
+        assert!(
+            std::fs::read(saved.join(name)).unwrap() == std::fs::read(pics.join(name)).unwrap()
+        );
+    }
+    assert_eq!(std::fs::read_dir(&notes).unwrap().count(), 0);
+}
+
+/// Quitting while files are being saved leaves nothing half written behind, and
+/// the receive can be resumed.
+#[tokio::test(flavor = "multi_thread")]
+async fn quitting_while_saving_leaves_no_half_written_file() {
+    let work = tempfile::tempdir().unwrap();
+    let send_data = tempfile::tempdir().unwrap();
+    let recv_data = tempfile::tempdir().unwrap();
+    let pics = work.path().join("pics");
+    std::fs::create_dir_all(&pics).unwrap();
+    for n in 0..6u8 {
+        std::fs::write(pics.join(format!("{n}.bin")), vec![n; 32 * 1024 * 1024]).unwrap();
+    }
+    let out = work.path().join("out");
+
+    let sender = local_core(send_data.path()).await;
+    let (_sid, mut ss) = sender.send(pics.clone()).await.unwrap();
+    let ticket = wait_ready(&mut ss).await;
+    let receiver = local_core(recv_data.path()).await;
+    let (rid, mut rs) = receiver.receive(ticket, out.clone()).await.unwrap();
+    let ended = tokio::spawn(async move {
+        let mut last = None;
+        while let Some(ev) = rs.next().await {
+            last = Some(ev);
+        }
+        last
+    });
+    let saving = async {
+        while !out.join("pics").exists() {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(60), saving)
+        .await
+        .expect("the files never started to be saved");
+    receiver.shutdown().await.unwrap();
+
+    match ended.await.unwrap() {
+        Some(Progress::Error { code, .. }) => assert_eq!(code, irohcore::ErrorCode::Interrupted),
+        other => panic!("expected an interrupted receive, got {other:?}"),
+    }
+    assert_no_leftovers(&out);
+    for path in walk(&out).iter().filter(|p| p.is_file()) {
+        let len = std::fs::metadata(path).unwrap().len();
+        assert_eq!(len, 32 * 1024 * 1024, "{} is not whole", path.display());
+    }
+
+    let receiver = local_core(recv_data.path()).await;
+    let history = receiver.transfers().await;
+    assert_eq!(history[0].status, irohcore::Status::Interrupted);
+    let (_, mut rs) = receiver.resume(rid).await.unwrap();
+    let stats = wait_stats(&mut rs).await;
+    assert!(stats.renamed.is_empty(), "{:?}", stats.renamed);
+}
+
 /// A folder the receiver may not write into sits in the middle of the
 /// transfer: the files before and after it are still saved, and the error
 /// names the one that was not.

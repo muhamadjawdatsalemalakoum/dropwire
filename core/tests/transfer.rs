@@ -651,3 +651,100 @@ async fn a_dropped_connection_is_interrupted_and_resumable() {
     wait_done(&mut rs).await;
     assert!(std::fs::read(out.join("big.bin")).unwrap() == payload);
 }
+
+/// Cancel works while the sender is still being looked for. It used to be
+/// ignored until the attempt timed out, which then ended the receive as failed.
+/// A receive resumed from history keeps its place there, and its data.
+#[tokio::test(flavor = "multi_thread")]
+async fn cancel_works_while_connecting() {
+    let work = tempfile::tempdir().unwrap();
+    let send_data = tempfile::tempdir().unwrap();
+    let recv_data = tempfile::tempdir().unwrap();
+    let src = work.path().join("a.bin");
+    std::fs::write(&src, make_payload(1000)).unwrap();
+    let out = work.path().join("out");
+
+    // A good code whose sender has gone.
+    let sender = local_core(send_data.path()).await;
+    let (_sid, mut ss) = sender.send(src).await.unwrap();
+    let ticket = wait_ready(&mut ss).await;
+    sender.shutdown().await.unwrap();
+
+    // One interrupted receive of it in the history.
+    let old = irohcore::TransferId::new();
+    let history = serde_json::json!({ "entries": { old.to_string(): {
+        "id": old, "direction": "receive", "name": "a.bin", "ticket": ticket,
+        "hash": "ab".repeat(32), "dest": out, "total_bytes": 1000,
+        "transferred": 500, "status": "interrupted", "created_at": 1, "updated_at": 2
+    }}});
+    std::fs::write(recv_data.path().join("transfers.json"), history.to_string()).unwrap();
+    let receiver = local_core(recv_data.path()).await;
+
+    for resumed in [false, true] {
+        let (id, mut rs) = if resumed {
+            receiver.resume(old).await.unwrap()
+        } else {
+            receiver.receive(ticket.clone(), out.clone()).await.unwrap()
+        };
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        receiver.cancel(id).await;
+        // Well within the time a connection attempt gets.
+        let ended = tokio::time::timeout(Duration::from_secs(2), drain_until_terminal(&mut rs))
+            .await
+            .expect("cancel must not wait for the connection attempt");
+        assert!(
+            matches!(ended, Some(Progress::Cancelled { .. })),
+            "resumed: {resumed}, got {ended:?}"
+        );
+    }
+    let history = receiver.transfers().await;
+    assert_eq!(history.len(), 1, "{history:?}");
+    assert_eq!(history[0].status, irohcore::Status::Interrupted);
+    assert_eq!(history[0].transferred, 500);
+}
+
+/// By the time a receive says how it ended, it has: resuming it in reply
+/// (what an app that retries by itself does) is not turned away with "already
+/// running".
+#[tokio::test(flavor = "multi_thread")]
+async fn a_receive_can_be_resumed_as_soon_as_it_says_it_ended() {
+    let recv_data = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    // A code that ends at once: its sender would be this very device.
+    let receiver = local_core(recv_data.path()).await;
+    let src = work.path().join("a.bin");
+    std::fs::write(&src, make_payload(1000)).unwrap();
+    let (_sid, mut ss) = receiver.send(src).await.unwrap();
+    let ticket = wait_ready(&mut ss).await;
+    receiver.shutdown().await.unwrap();
+    drop(ss);
+
+    let id = irohcore::TransferId::new();
+    let history = serde_json::json!({ "entries": { id.to_string(): {
+        "id": id, "direction": "receive", "name": "a.bin", "ticket": ticket,
+        "hash": "ab".repeat(32), "dest": work.path().join("out"), "total_bytes": 1000,
+        "transferred": 500, "status": "interrupted", "created_at": 1, "updated_at": 2
+    }}});
+    std::fs::write(recv_data.path().join("transfers.json"), history.to_string()).unwrap();
+    let receiver = local_core(recv_data.path()).await;
+    // Keep the table of running transfers busy, as a full app does, so that
+    // the receive cannot leave it in the same instant it reports its end.
+    let busy = receiver.clone();
+    let busy = tokio::spawn(async move {
+        loop {
+            busy.cancel(irohcore::TransferId::new()).await;
+        }
+    });
+    for n in 0..200 {
+        let (_, mut rs) = receiver
+            .resume(id)
+            .await
+            .unwrap_or_else(|e| panic!("attempt {n}: {e}"));
+        while let Some(ev) = rs.next().await {
+            if matches!(ev, Progress::Error { .. }) {
+                break;
+            }
+        }
+    }
+    busy.abort();
+}

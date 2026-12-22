@@ -75,11 +75,15 @@ pub(crate) const MAX_FILES: usize = 100_000;
 /// per file, so even a full 100 000-file transfer stays well under this.
 pub(crate) const MAX_META_BYTES: u64 = 16 * 1024 * 1024;
 
-/// How long the sender gets to answer a request for the file list (hash list,
-/// sizes, names) once connected. A sender that accepts the connection and then
-/// never answers would otherwise hold a preview, or a receive that cannot yet
-/// be cancelled, open forever: keep-alives stop the connection timing out.
-const METADATA_TIMEOUT: Duration = Duration::from_secs(45);
+/// How long the sender may send nothing at all while the file list (hash list,
+/// sizes, names) is being fetched. A sender that accepts the connection and then
+/// never answers would otherwise hold a preview or a receive open forever:
+/// keep-alives stop the connection timing out.
+///
+/// Not a limit on the whole fetch. Reading the sizes moves about a kilobyte per
+/// file, so a folder of tens of thousands of files takes minutes on a slow line,
+/// and always failed there while this was one.
+const METADATA_STALL: Duration = Duration::from_secs(45);
 
 /// Said when the sender connected but stopped answering.
 const STALLED: &str =
@@ -93,18 +97,62 @@ const MAX_HASH_SEQ_BYTES: u64 = (MAX_FILES as u64 + 1) * 32;
 const TOO_LARGE: &str = "This transfer is too large to open: it lists more than 100000 files, \
      or its list of names is bigger than 16 MB.";
 
+/// Said when a code is opened on the device that made it.
+const OWN_CODE: &str =
+    "This code was made on this device. Open it on the device that should get the files.";
+
+/// Refuse a code this very device made. It cannot connect to itself, and the
+/// failure that causes reads as if the sender were offline.
+fn check_not_ours(core: &Core, ticket: &BlobTicket) -> Result<()> {
+    if ticket.addr().id == core.inner.router.endpoint().id() {
+        return Err(CoreError::Other(anyhow!(OWN_CODE)));
+    }
+    Ok(())
+}
+
+/// Run `fetch`, giving up once `received` (anything that grows as data comes in)
+/// has not changed for `limit`.
+async fn unless_stalled<T>(
+    limit: Duration,
+    received: impl Fn() -> u64,
+    fetch: impl std::future::Future<Output = T>,
+) -> Result<T> {
+    tokio::pin!(fetch);
+    let mut seen = received();
+    let mut changed = tokio::time::Instant::now();
+    loop {
+        tokio::select! {
+            done = &mut fetch => return Ok(done),
+            _ = tokio::time::sleep(limit / 8) => {}
+        }
+        let now = received();
+        if now != seen {
+            (seen, changed) = (now, tokio::time::Instant::now());
+        } else if changed.elapsed() >= limit {
+            return Err(CoreError::Unreachable(STALLED.into()));
+        }
+    }
+}
+
+/// How much the other side has sent on `conn`, not counting what only keeps the
+/// connection open.
+fn received_on(conn: &iroh::endpoint::Connection) -> impl Fn() -> u64 {
+    let conn = conn.clone();
+    move || conn.stats().frame_rx.stream
+}
+
 /// Fetch the collection's hash list and every child's verified size, refusing
 /// transfers over the file-count limit before any size is probed.
 async fn fetch_sizes(
     conn: &iroh::endpoint::Connection,
     hash: &iroh_blobs::Hash,
 ) -> Result<(iroh_blobs::hashseq::HashSeq, Vec<u64>)> {
-    let fetched = tokio::time::timeout(
-        METADATA_TIMEOUT,
+    let fetched = unless_stalled(
+        METADATA_STALL,
+        received_on(conn),
         get_hash_seq_and_sizes(conn, hash, MAX_HASH_SEQ_BYTES, None),
     )
-    .await
-    .map_err(|_| CoreError::Unreachable(STALLED.into()))?;
+    .await?;
     match fetched {
         Ok((hash_seq, sizes)) => {
             check_manifest(&sizes, MAX_FILES, MAX_META_BYTES)?;
@@ -268,7 +316,8 @@ impl Core {
             .await
             .map_err(|e| CoreError::Other(anyhow!("check the folder: {e}")))??;
         let (tx, rx) = mpsc::channel(64);
-        let token = CancellationToken::new();
+        // Fires on Cancel, and when the engine shuts down.
+        let token = self.inner.closing.child_token();
         let control = Arc::new(Control::default());
         {
             let mut active = self.inner.active.lock().await;
@@ -295,16 +344,22 @@ impl Core {
                 control,
                 started: Instant::now(),
             };
-            if let Err(e) = receive_until_settled(&run).await {
-                tracing::warn!("receive {id} failed: {e:#}");
-                let (code, message) = fail::describe(&e);
-                // A dropped connection has already marked the record
-                // Interrupted (resumable); anything else still running failed.
-                core.inner.catalog.lock().await.fail_if_active(id);
-                let _ = tx.send(Progress::Error { id, code, message }).await;
-            }
+            let ended = match receive_until_settled(&run).await {
+                Ok(ended) => ended,
+                Err(e) => {
+                    tracing::warn!("receive {id} failed: {e:#}");
+                    let (code, message) = core.describe(e).await;
+                    // A dropped connection has already marked the record
+                    // Interrupted (resumable); anything else still running failed.
+                    core.inner.catalog.lock().await.fail_if_active(id);
+                    Progress::Error { id, code, message }
+                }
+            };
+            // Before the news is out: whoever hears it may resume right away,
+            // and must not be told that this is still running.
             core.inner.receives.lock().await.remove(&id);
             core.inner.active.lock().await.remove(&id);
+            let _ = tx.send(ended).await;
         });
 
         Ok((id, ReceiverStream::new(rx)))
@@ -321,9 +376,21 @@ impl Core {
     /// names and sizes are committed by the ticket's BLAKE3 hash, so they cannot
     /// be faked. Requires the sender to be online (it is a live connection).
     pub async fn inspect(&self, ticket: String) -> Result<TransferPreview> {
+        let e = match self.preview(ticket).await {
+            Ok(preview) => return Ok(preview),
+            Err(e) => e,
+        };
+        Err(match self.store_failure().await {
+            Some(stopped) => anyhow::Error::new(e).context(stopped).into(),
+            None => e,
+        })
+    }
+
+    async fn preview(&self, ticket: String) -> Result<TransferPreview> {
         let parsed: BlobTicket = ticket
             .parse()
             .map_err(|_| CoreError::InvalidTicket(ticket.clone()))?;
+        check_not_ours(self, &parsed)?;
         let endpoint = self.inner.router.endpoint();
         let hash = parsed.hash();
 
@@ -364,6 +431,7 @@ impl Core {
             .root(ChunkRanges::all())
             .child(0, ChunkRanges::all())
             .build(hash);
+        let received = received_on(&conn);
         let mut stream = store.remote().execute_get(conn, request).stream();
         let fetch_names = async {
             while let Some(item) = stream.next().await {
@@ -380,9 +448,7 @@ impl Core {
             }
             Ok(())
         };
-        tokio::time::timeout(METADATA_TIMEOUT, fetch_names)
-            .await
-            .map_err(|_| CoreError::Unreachable(STALLED.into()))??;
+        unless_stalled(METADATA_STALL, received, fetch_names).await??;
 
         let collection = Collection::load(hash, store.as_ref())
             .await
@@ -433,14 +499,17 @@ struct Run {
 /// and trying for half an hour would only hide that. While it retries, the
 /// record stays Active, so clearing history leaves it alone and a crash turns it
 /// into an Interrupted one, as for any running receive.
-async fn receive_until_settled(run: &Run) -> anyhow::Result<()> {
+///
+/// Returns the event the receive ends with, for the caller to report.
+async fn receive_until_settled(run: &Run) -> anyhow::Result<Progress> {
     let window = run.core.inner.config.reconnect_for;
     let mut attempt: u32 = 0;
     let mut last_moved = Instant::now();
     loop {
         run.control.moved.store(false, Ordering::Relaxed);
-        let Err(e) = run_receive(run).await else {
-            return Ok(());
+        let e = match run_receive(run).await {
+            Ok(ended) => return Ok(ended),
+            Err(e) => e,
         };
         if run.control.moved.load(Ordering::Relaxed) {
             attempt = 0;
@@ -497,7 +566,7 @@ async fn receive_until_settled(run: &Run) -> anyhow::Result<()> {
         hurry.as_mut().enable();
         let _ = say(wait).await;
         tokio::select! {
-            _ = run.token.cancelled() => return finish_stopped(run).await,
+            _ = run.token.cancelled() => return Ok(finish_stopped(run).await),
             _ = hurry => {}
             _ = tokio::time::sleep(wait) => {}
         }
@@ -517,7 +586,7 @@ async fn interrupted(run: &Run) {
 }
 
 /// One connection's worth of a receive: connect, fetch what is missing, save.
-async fn run_receive(run: &Run) -> anyhow::Result<()> {
+async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
     let Run {
         core,
         id,
@@ -532,6 +601,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
     let endpoint = core.inner.router.endpoint();
     let hf = ticket.hash_and_format();
     let hash = ticket.hash();
+    check_not_ours(core, ticket)?;
 
     // Connect to the provider (bounded, so an offline sender fails cleanly).
     let connecting = tokio::time::timeout(
@@ -540,7 +610,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
     );
     let conn = tokio::select! {
         biased;
-        _ = token.cancelled() => return finish_stopped(run).await,
+        _ = token.cancelled() => return Ok(finish_stopped(run).await),
         r = connecting => match r {
             Ok(Ok(c)) => c,
             Ok(Err(e)) => return Err(CoreError::Unreachable(format!("{e:#}")).into()),
@@ -572,10 +642,9 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
 
     // Total size for the progress bar (provider advertises sizes up front).
     // Oversized manifests are refused here, before anything is fetched.
-    // Cancel works from here on, not only once the download starts.
     let (hash_seq, sizes) = tokio::select! {
         biased;
-        _ = token.cancelled() => return finish_stopped(run).await,
+        _ = token.cancelled() => return Ok(finish_stopped(run).await),
         r = fetch_sizes(&conn, &hash) => r?,
     };
     // The chosen files as a lookup table (one flag per file), so the export
@@ -723,7 +792,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
             .await;
         loop {
             tokio::select! {
-                _ = token.cancelled() => return finish_stopped(run).await,
+                _ = token.cancelled() => return Ok(finish_stopped(run).await),
                 item = stream.next() => match item {
                     Some(GetProgressItem::Progress(read)) => {
                         reached = shown(read);
@@ -783,11 +852,24 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
         })
         .collect();
     let attempted = wanted_files.len();
-    let plan = {
+    // What a save cut short left behind (see `Core::start`) is cleared first,
+    // or its empty file would count as a name that is taken.
+    tokio::select! {
+        biased;
+        _ = token.cancelled() => return Ok(finish_stopped(run).await),
+        _ = core.inner.leftovers.lock() => {}
+    }
+    let transfer = id.to_string();
+    let (mut note, plan) = {
         let dest = dest.clone();
-        tokio::task::spawn_blocking(move || export::plan(&dest, wanted_files))
-            .await
-            .context("plan file names")?
+        let transfer = transfer.clone();
+        let notes = core.inner.config.data_dir.join(export::NOTES_DIR);
+        tokio::task::spawn_blocking(move || {
+            let note = export::SaveNote::start(&notes, &transfer);
+            (note, export::plan(&dest, wanted_files))
+        })
+        .await
+        .context("plan file names")?
     };
 
     // One file that cannot be written (a permission problem, a full disk, a path
@@ -795,13 +877,14 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
     // save what can be saved, then report exactly what could not.
     let mut failed = plan.failed;
     let mut renamed = plan.renamed;
-    let transfer = id.to_string();
+    let mut stopped = false;
     for file in plan.files.iter().filter(|f| !f.present) {
         if token.is_cancelled() {
-            return finish_stopped(run).await;
+            stopped = true;
+            break;
         }
         let verify = held.contains(&file.hash);
-        match export::save(store, &dest, file, &transfer, token, verify).await {
+        match export::save(store, &dest, file, &transfer, &mut note, token, verify).await {
             Ok(export::Saved::Written { renamed: late }) => {
                 if let Some(late) = late {
                     if renamed.len() < export::MAX_RENAMED_REPORTED {
@@ -809,12 +892,20 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
                     }
                 }
             }
-            Ok(export::Saved::Cancelled) => return finish_stopped(run).await,
+            Ok(export::Saved::Cancelled) => {
+                stopped = true;
+                break;
+            }
             Err(why) => failed.push((file.name.clone(), why)),
         }
     }
+    note.finish();
+    if stopped {
+        return Ok(finish_stopped(run).await);
+    }
     if !failed.is_empty() {
-        return Err(anyhow!(export::describe_failures(&failed, attempted)));
+        let message = export::describe_failures(&failed, attempted);
+        return Err(fail::Stopped::new(export::failure_code(&failed), message).into());
     }
 
     let stats = TransferStats {
@@ -830,8 +921,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<()> {
     for finished in released {
         store::release_receive(store, finished).await;
     }
-    let _ = tx.send(Progress::Done { id, stats }).await;
-    Ok(())
+    Ok(Progress::Done { id, stats })
 }
 
 /// What history calls a receive: the file's name when there is one file, the
@@ -920,35 +1010,63 @@ async fn download_failed(
                 ErrorCode::Other,
                 "The sender could not provide all of the data. Ask them to send it again.",
             )),
+        // The store could not keep what arrived, and does not say why.
+        _ if !store::has_stopped(&core.inner.store).await
+            && store::disk_is_full(&core.inner.config.data_dir) =>
+        {
+            anyhow::Error::new(e).context(fail::Stopped::new(
+                ErrorCode::DiskFull,
+                "could not store what arrived: the disk is full",
+            ))
+        }
         _ => anyhow::Error::new(e).context("the download stopped"),
     }
 }
 
-/// End a receive the user stopped. A pause keeps what it downloaded, for
-/// [`Core::resume`]. A cancel lets it go: that should free the space, and a new
-/// receive of the same code starts over.
-async fn finish_stopped(run: &Run) -> anyhow::Result<()> {
+/// Said when the app closes with a receive running.
+const CLOSED: &str = "Dropwire was closed before this finished.";
+
+/// End a receive that was stopped. A pause keeps what it downloaded, for
+/// [`Core::resume`], and so does closing the app. A cancel lets it go: that
+/// should free the space, and a new receive of the same code starts over.
+async fn finish_stopped(run: &Run) -> Progress {
     let (core, id) = (&run.core, run.id);
-    let paused = run.control.paused.load(Ordering::SeqCst);
-    let (status, reached) = if paused {
-        let reached = run.control.reached.load(Ordering::Relaxed);
-        (Status::Interrupted, Some(reached))
-    } else {
-        (Status::Cancelled, None)
-    };
-    core.inner
+    let was = core
+        .inner
         .catalog
         .lock()
         .await
-        .set_status(id, status, reached);
-    let said = if paused {
+        .get(id)
+        .map(|rec| rec.status);
+    // One that is not in the history could not be resumed from a pause.
+    let paused = run.control.paused.load(Ordering::SeqCst) && was.is_some();
+    let closing = core.inner.closing.is_cancelled();
+    // Not active: this run never reached the sender. One resumed from history
+    // stays there as it was, with what it already has. A sender that is offline
+    // right now is no reason to lose that.
+    if was == Some(Status::Active) {
+        if paused || closing {
+            interrupted(run).await;
+        } else {
+            core.inner
+                .catalog
+                .lock()
+                .await
+                .set_status(id, Status::Cancelled, None);
+            store::release_receive(&core.inner.store, id).await;
+        }
+    }
+    if paused {
         Progress::Paused { id }
+    } else if closing {
+        Progress::Error {
+            id,
+            code: ErrorCode::Interrupted,
+            message: CLOSED.into(),
+        }
     } else {
-        store::release_receive(&core.inner.store, id).await;
         Progress::Cancelled { id }
-    };
-    let _ = run.tx.send(said).await;
-    Ok(())
+    }
 }
 
 /// The files of this transfer (the chosen ones, for a selective download) that
@@ -1019,6 +1137,34 @@ fn u8_route(v: u8) -> Route {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_file_list_is_waited_for_and_a_silent_one_is_not() {
+        let limit = Duration::from_secs(45);
+        let received = std::cell::Cell::new(0);
+        // Twenty minutes, with something new every half minute.
+        let slow = async {
+            for _ in 0..40 {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                received.set(received.get() + 1);
+            }
+            "sizes"
+        };
+        let done = unless_stalled(limit, || received.get(), slow).await;
+        assert_eq!(done.unwrap(), "sizes");
+
+        // Something at first, then silence.
+        let started = tokio::time::Instant::now();
+        let silent = async {
+            tokio::time::sleep(Duration::from_secs(10)).await;
+            received.set(received.get() + 1);
+            std::future::pending::<()>().await
+        };
+        let ended = unless_stalled(limit, || received.get(), silent).await;
+        assert!(matches!(ended, Err(CoreError::Unreachable(m)) if m == STALLED));
+        let waited = started.elapsed();
+        assert!(waited >= limit && waited < limit * 2, "{waited:?}");
+    }
 
     #[test]
     fn manifest_within_limits_is_accepted() {

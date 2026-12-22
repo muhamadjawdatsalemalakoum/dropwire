@@ -30,7 +30,7 @@ use n0_future::StreamExt;
 
 use crate::catalog::{Status, TransferRecord};
 use crate::error::Result;
-use crate::progress::{Direction, TransferId};
+use crate::progress::{Direction, ErrorCode, TransferId};
 
 /// The ALPN advertised/dialed for the blobs protocol.
 ///
@@ -80,11 +80,133 @@ pub async fn open(blobs_dir: &Path) -> Result<FsStore> {
         interval: gc_interval(),
         add_protected: None,
     });
-    ensure_db_usable(&blobs_dir.join("blobs.db"))?;
-    let store = FsStore::load_with_opts(blobs_dir.join("blobs.db"), options)
+    let db = blobs_dir.join("blobs.db");
+    ensure_db_usable(&db)?;
+    let probed = {
+        let db = db.clone();
+        tokio::task::spawn_blocking(move || open_and_close(&db)).await
+    };
+    match probed {
+        Ok(Ok(())) => {
+            // Only tidying, so on its own: nothing that goes wrong in there
+            // may count as damage.
+            let db = db.clone();
+            if let Ok(Err(e)) = tokio::task::spawn_blocking(move || shrink(&db)).await {
+                tracing::warn!("could not shrink the blob store: {e}");
+            }
+        }
+        // The disk, not the database: nothing is lost, so touch nothing.
+        Ok(Err(e)) if !is_damage(&e) => {
+            let reason = match &e {
+                redb::Error::Io(io) => crate::fail::io_reason(io).1,
+                other => other.to_string(),
+            };
+            return Err(anyhow::Error::new(e)
+                .context(format!(
+                    "the storage in {} could not be opened: {reason}",
+                    blobs_dir.display()
+                ))
+                .into());
+        }
+        // Damaged. (An assertion inside the database counts too: that is how a
+        // file cut short by a power loss shows up.)
+        damaged => {
+            tracing::warn!(
+                "the blob store in {} is damaged ({damaged:?}); starting a new one",
+                blobs_dir.display()
+            );
+            start_over(blobs_dir)?;
+        }
+    }
+    // Checked above, so this takes a moment. Should it hang all the same (see
+    // `ensure_db_usable`), an error the app can show beats a window that never
+    // opens.
+    let store = tokio::time::timeout(LOAD_TIMEOUT, FsStore::load_with_opts(db, options))
         .await
+        .map_err(|_| anyhow::anyhow!("the storage in {} did not open", blobs_dir.display()))?
         .context("open blob store")?;
     Ok(store)
+}
+
+/// How long the store gets to load before that is reported as a failure.
+const LOAD_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Open the store's database the way iroh-blobs will, write to it, and close
+/// it again. Any error here would leave `FsStore::load` hanging for good (see
+/// [`ensure_db_usable`]). Opening also finishes the repair an unclean exit
+/// asks for, so the real load finds a database in order.
+fn open_and_close(db: &Path) -> std::result::Result<(), redb::Error> {
+    let db = redb::Database::create(db)?;
+    db.begin_write()?.commit()?;
+    Ok(())
+}
+
+/// Below this size, space the database no longer uses is not worth a start's
+/// time.
+const SHRINK_ABOVE: u64 = 8 * 1024 * 1024;
+
+/// Give back what the database no longer uses. Files of up to 16 KB are kept
+/// inside it, and it does not shrink when they go: after a folder of thousands
+/// of them, a file of up to their total size stayed behind for good, holding
+/// nothing. Done at start because it needs the database to itself.
+fn shrink(path: &Path) -> std::result::Result<(), redb::Error> {
+    let size = std::fs::metadata(path)?.len();
+    if size < SHRINK_ABOVE {
+        return Ok(());
+    }
+    let mut db = redb::Database::create(path)?;
+    let txn = db.begin_write()?;
+    let stats = txn.stats()?;
+    txn.abort()?;
+    // Moving data that is in use takes time, so wait until most of it is not.
+    if stats.allocated_pages() * stats.page_size() as u64 <= size / 2 {
+        db.compact()?;
+    }
+    Ok(())
+}
+
+/// Whether the database itself is unusable, rather than the disk it is on.
+fn is_damage(e: &redb::Error) -> bool {
+    match e {
+        redb::Error::Io(io) => matches!(
+            io.kind(),
+            std::io::ErrorKind::InvalidData | std::io::ErrorKind::UnexpectedEof
+        ),
+        redb::Error::Corrupted(_)
+        | redb::Error::UpgradeRequired(_)
+        | redb::Error::RepairAborted => true,
+        _ => false,
+    }
+}
+
+/// Empty the store's folder. Only reached when its database cannot be read,
+/// which leaves everything else in there unusable as well. Nothing of the
+/// user's is lost: received files were copied out to where they belong, and
+/// sent ones were only ever referenced. An unfinished receive starts over.
+fn start_over(blobs_dir: &Path) -> Result<()> {
+    for sub in ["data", "temp"] {
+        let _ = std::fs::remove_dir_all(blobs_dir.join(sub));
+    }
+    // Last, so that a crash half way through is found and finished next time.
+    std::fs::remove_file(blobs_dir.join("blobs.db")).context("remove the damaged blob store")?;
+    Ok(())
+}
+
+/// Whether the store has stopped working for good. Its database gives up at the
+/// first write that fails, which in practice means the disk was full at that
+/// moment. Nothing can be sent or received from then on, whatever is freed,
+/// until the store is opened again.
+pub(crate) async fn has_stopped(store: &Store) -> bool {
+    store.tags().get("any").await.is_err()
+}
+
+/// Whether the disk that `dir` is on has no room left. Asked after the store
+/// failed to keep something, because it does not say why it could not.
+pub(crate) fn disk_is_full(dir: &Path) -> bool {
+    let probe = dir.join("space-check");
+    let written = std::fs::write(&probe, vec![1u8; 1024 * 1024]);
+    let _ = std::fs::remove_file(&probe);
+    written.is_err_and(|e| crate::fail::io_reason(&e).0 == ErrorCode::DiskFull)
 }
 
 /// Tags that hold a receive's data are named after the transfer.
@@ -180,13 +302,20 @@ pub(crate) async fn reconcile_receive_tags<'a>(
     }
 
     for rec in keep {
-        let Ok(hash) = rec.hash.parse::<Hash>() else {
+        let Some(hash) = recorded_hash(&rec.hash) else {
             continue;
         };
         if let Err(e) = hold_receive(store, rec.id, hash).await {
             tracing::warn!("could not keep data of receive {}: {e:#}", rec.id);
         }
     }
+}
+
+/// The hash in a history record, if it is one. Parsing panics on text of the
+/// wrong length, and one bad record must not stop the engine from starting.
+fn recorded_hash(text: &str) -> Option<Hash> {
+    const HEX_LEN: usize = 64;
+    (text.len() == HEX_LEN).then(|| text.parse().ok()).flatten()
 }
 
 /// Fail fast when the store's database cannot be opened, above all when another
@@ -302,6 +431,68 @@ mod tests {
         ];
         want.sort();
         assert_eq!(tag_names(&store).await, want);
+    }
+
+    #[test]
+    fn space_the_database_no_longer_uses_is_given_back() {
+        use redb::ReadableTable;
+        type Files<'a> = redb::Table<'a, u64, &'static [u8]>;
+        const TABLE: redb::TableDefinition<u64, &[u8]> = redb::TableDefinition::new("test");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("blobs.db");
+        let size = || std::fs::metadata(&path).unwrap().len();
+        let change = |edit: &dyn Fn(&mut Files)| {
+            let db = redb::Database::create(&path).unwrap();
+            let txn = db.begin_write().unwrap();
+            edit(&mut txn.open_table(TABLE).unwrap());
+            txn.commit().unwrap();
+        };
+        let small_file = [7u8; 16 * 1024];
+        change(&|table| {
+            for n in 0..1000 {
+                table.insert(n, small_file.as_slice()).unwrap();
+            }
+        });
+        let full = size();
+        assert!(full > SHRINK_ABOVE);
+        shrink(&path).unwrap();
+        assert_eq!(size(), full, "it is all in use");
+
+        change(&|table| table.retain(|n, _| n < 5).unwrap());
+        shrink(&path).unwrap();
+        assert!(size() < SHRINK_ABOVE / 4, "{} bytes are left", size());
+        change(&|table| {
+            assert_eq!(table.get(4).unwrap().unwrap().value(), small_file);
+        });
+    }
+
+    #[tokio::test]
+    async fn a_store_that_stopped_is_noticed() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = open(&dir.path().join("blobs")).await.unwrap();
+        assert!(!has_stopped(&store).await);
+        assert!(!disk_is_full(dir.path()));
+        // What a failed write to its database does to it.
+        store.shutdown().await.unwrap();
+        assert!(has_stopped(&store).await);
+        let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
+        assert_eq!(left.len(), 1, "the check for space leaves nothing behind");
+    }
+
+    #[tokio::test]
+    async fn a_record_with_a_bad_hash_is_skipped() {
+        let store = iroh_blobs::store::mem::MemStore::new();
+        let good = record(Status::Interrupted, Hash::new(b"one"), 10, 20);
+        let mut bad = Vec::new();
+        for hash in ["", "h", "zz", &"z".repeat(64), &"é".repeat(32)] {
+            let mut rec = record(Status::Interrupted, Hash::new(b"two"), 10, 20);
+            rec.hash = hash.to_string();
+            bad.push(rec);
+        }
+        bad.push(good.clone());
+
+        reconcile_receive_tags(&store, bad.iter()).await;
+        assert_eq!(tag_names(&store).await, vec![receive_tag(good.id)]);
     }
 
     #[tokio::test]

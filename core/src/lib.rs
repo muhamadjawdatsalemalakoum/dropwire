@@ -30,6 +30,7 @@ mod store;
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use iroh::protocol::Router;
 use iroh_blobs::provider::events::{
@@ -57,6 +58,15 @@ use catalog::Catalog;
 use discover::NearbyState;
 use offer::ConsentCtx;
 
+/// Said when nothing can be sent or received until the app is started again.
+const STORE_STOPPED: &str =
+    "Dropwire could not write to its storage, most likely because the disk \
+     was full. Free some space, then quit Dropwire and open it again.";
+
+/// How long [`Core::shutdown`] waits for running receives to stop. The app
+/// gives a shutdown 3 seconds in all.
+const CLOSE_GRACE: Duration = Duration::from_secs(1);
+
 /// A handle to the running Dropwire engine. Cheap to clone (internally `Arc`).
 #[derive(Clone)]
 pub struct Core {
@@ -72,6 +82,10 @@ pub(crate) struct Inner {
     pub(crate) active: Mutex<HashMap<TransferId, CancellationToken>>,
     /// Running receives, for pausing one or hurrying its reconnect.
     pub(crate) receives: Mutex<HashMap<TransferId, Arc<receive::Control>>>,
+    /// Fired by [`Core::shutdown`]. The parent of every receive's token.
+    pub(crate) closing: CancellationToken,
+    /// When the engine started, and with it the search for a relay.
+    pub(crate) up_since: Instant,
     /// Live sends, keyed by content hash (hex). This is the allow-list of the
     /// one-to-one gate: only these roots are served. Also routes provider
     /// events to the right transfer's progress stream.
@@ -91,6 +105,9 @@ pub(crate) struct Inner {
     pub(crate) nearby_port: u16,
     /// Two-sided consent state for nearby transfers (see [`offer`]).
     pub(crate) consent: ConsentCtx,
+    /// Held while the files a cut short save left behind are removed. No
+    /// receive picks file names before that is done.
+    pub(crate) leftovers: Arc<Mutex<()>>,
     /// Offers this device sent that have no answer yet, by offer id.
     pub(crate) outgoing_offers: std::sync::Mutex<HashMap<String, offer::OutgoingOffer>>,
 }
@@ -172,6 +189,16 @@ impl Core {
         catalog.mark_stale_interrupted();
         store::reconcile_receive_tags(&store, catalog.records()).await;
 
+        // Files are saved to wherever the user chose, which may be a slow network
+        // drive, so this must not hold up the start.
+        let leftovers = Arc::new(Mutex::new(()));
+        let clearing = leftovers.clone().lock_owned().await;
+        let notes = config.data_dir.join(export::NOTES_DIR);
+        tokio::task::spawn_blocking(move || {
+            export::clear_unfinished(&notes);
+            drop(clearing);
+        });
+
         let inner = Arc::new(Inner {
             store,
             router,
@@ -179,6 +206,8 @@ impl Core {
             catalog: Mutex::new(catalog),
             active: Mutex::new(HashMap::new()),
             receives: Mutex::new(HashMap::new()),
+            closing: CancellationToken::new(),
+            up_since: Instant::now(),
             serving: Mutex::new(HashMap::new()),
             conns: Mutex::new(HashMap::new()),
             bound: Mutex::new(HashMap::new()),
@@ -186,6 +215,7 @@ impl Core {
             nearby: Mutex::new(nearby),
             nearby_port,
             consent,
+            leftovers,
             outgoing_offers: std::sync::Mutex::new(HashMap::new()),
         });
         let core = Core { inner };
@@ -225,9 +255,48 @@ impl Core {
         }
     }
 
-    /// Gracefully shut down the engine.
+    /// What to tell the user when something failed because the store has
+    /// stopped. The error itself is an internal one then, the same for every
+    /// transfer tried, with nothing in it that they could act on.
+    pub(crate) async fn store_failure(&self) -> Option<fail::Stopped> {
+        if !store::has_stopped(&self.inner.store).await {
+            return None;
+        }
+        let code = if store::disk_is_full(&self.inner.config.data_dir) {
+            ErrorCode::DiskFull
+        } else {
+            ErrorCode::Other
+        };
+        Some(fail::Stopped::new(code, STORE_STOPPED))
+    }
+
+    /// The code and message a failed transfer ends with.
+    pub(crate) async fn describe(&self, e: anyhow::Error) -> (ErrorCode, String) {
+        fail::describe(&match self.store_failure().await {
+            Some(stopped) => e.context(stopped),
+            None => e,
+        })
+    }
+
+    /// Gracefully shut down the engine. Running receives stop first and stay
+    /// resumable: one that is saving a file would otherwise leave it half
+    /// written in the user's folder.
     pub async fn shutdown(self) -> Result<()> {
         self.stop_nearby().await;
+        self.inner.closing.cancel();
+        let stopped = async {
+            while self
+                .inner
+                .active
+                .lock()
+                .await
+                .values()
+                .any(|t| t.is_cancelled())
+            {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        let _ = tokio::time::timeout(CLOSE_GRACE, stopped).await;
         let _ = self.inner.router.shutdown().await;
         // VERIFY (ARCHITECTURE.md §13): FsStore::shutdown() shape on 0.103.
         let _ = self.inner.store.shutdown().await;

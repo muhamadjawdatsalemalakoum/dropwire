@@ -54,7 +54,7 @@ impl Core {
         tokio::spawn(async move {
             if let Err(e) = run_send(core.clone(), id, paths, tx, token).await {
                 tracing::warn!("send {id} failed: {e:#}");
-                let (code, message) = crate::fail::describe(&e);
+                let (code, message) = core.describe(e).await;
                 let _ = tx_err.send(Progress::Error { id, code, message }).await;
                 core.inner
                     .catalog
@@ -68,6 +68,21 @@ impl Core {
         Ok((id, ReceiverStream::new(rx)))
     }
 }
+
+/// How long a send waits for a relay before it makes a code without one. The
+/// engine looks for a relay from the moment it starts, so an app that has been
+/// open for a while without finding one is most likely on a network with no
+/// internet. A code works there too, between two devices on that network, and
+/// should not take ten seconds each time. The rest covers a computer that just
+/// woke up.
+fn relay_wait(up: Duration) -> Duration {
+    const AT_START: Duration = Duration::from_secs(10);
+    const LATER: Duration = Duration::from_secs(3);
+    AT_START.saturating_sub(up).max(LATER)
+}
+
+/// How often the card hears how far preparing a send has come.
+const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
 async fn run_send(
     core: Core,
@@ -128,6 +143,10 @@ async fn run_send(
     let mut imported = 0u64;
     // Numbers on the card from the start, not a bare "Preparing...".
     let _ = tx.send(Progress::Importing { id, done: 0, total }).await;
+    let count = files.len();
+    // One update per file would be thousands a second in a folder of small ones,
+    // each of them drawn by the app. As often as within a large file is enough.
+    let mut last = Instant::now();
     for (name, p) in files {
         // Taken before hashing, so an edit made while hashing shows up too.
         let modified = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
@@ -145,13 +164,16 @@ async fn run_send(
             modified,
         });
         imported += len;
-        let _ = tx
-            .send(Progress::Importing {
-                id,
-                done: imported,
-                total,
-            })
-            .await;
+        if last.elapsed() >= PROGRESS_EVERY || sent.len() == count {
+            last = Instant::now();
+            let _ = tx
+                .send(Progress::Importing {
+                    id,
+                    done: imported,
+                    total,
+                })
+                .await;
+        }
     }
 
     // What was actually imported, in case a file changed size since the listing.
@@ -174,7 +196,7 @@ async fn run_send(
     if !matches!(core.inner.config.infra, crate::Infra::LocalOnly) {
         tokio::select! {
             _ = token.cancelled() => {}
-            _ = tokio::time::timeout(Duration::from_secs(10), endpoint.online()) => {}
+            _ = tokio::time::timeout(relay_wait(core.inner.up_since.elapsed()), endpoint.online()) => {}
         }
     }
     let addr = endpoint.addr();
@@ -418,7 +440,7 @@ async fn import_file(
             Some(AddProgressItem::Size(n)) => size = Some(n),
             // By reference there is no copy: hashing is the whole import.
             Some(AddProgressItem::OutboardProgress(offset)) => {
-                if last.elapsed() >= Duration::from_millis(100) {
+                if last.elapsed() >= PROGRESS_EVERY {
                     last = Instant::now();
                     let _ = tx.try_send(Progress::Importing {
                         id,
@@ -963,5 +985,18 @@ pub(crate) async fn consume_declines(
         }
         bound.remove(&h);
         let _ = entry.events.send(ProviderEvent::Declined);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_that_found_no_relay_does_not_wait_for_one_each_time() {
+        let secs = Duration::from_secs;
+        assert_eq!(relay_wait(secs(0)), secs(10));
+        assert_eq!(relay_wait(secs(4)), secs(6));
+        assert_eq!(relay_wait(secs(3600)), secs(3));
     }
 }
