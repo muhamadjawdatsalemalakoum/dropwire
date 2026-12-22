@@ -606,6 +606,10 @@ struct Unfinished {
     target: PathBuf,
     /// The folder the receive saves into.
     dest: PathBuf,
+    /// The file being saved has nothing in it, so `target` is that file, as
+    /// complete as it will ever be, and is left alone.
+    #[serde(default)]
+    empty: bool,
 }
 
 /// A note, kept in the app's data folder, of the file a receive is saving.
@@ -640,11 +644,12 @@ impl SaveNote {
 
     /// The save about to begin. Written as one line, so what is left of a
     /// longer one before it is never read.
-    fn set(&mut self, temp: &Path, target: &Path, dest: &Path) {
+    fn set(&mut self, temp: &Path, target: &Path, dest: &Path, empty: bool) {
         let what = Unfinished {
             temp: temp.to_path_buf(),
             target: target.to_path_buf(),
             dest: dest.to_path_buf(),
+            empty,
         };
         let (Some(file), Ok(mut line)) = (&mut self.file, serde_json::to_vec(&what)) else {
             return;
@@ -685,7 +690,13 @@ fn clear_noted(note: &Path) {
         return;
     };
     let line = bytes.split(|&b| b == b'\n').next().unwrap_or_default();
-    if let Ok(Unfinished { temp, target, dest }) = serde_json::from_slice(line) {
+    if let Ok(Unfinished {
+        temp,
+        target,
+        dest,
+        empty,
+    }) = serde_json::from_slice(line)
+    {
         // The drive may be unplugged. Keep the note for when it is back.
         if !temp.parent().is_some_and(Path::is_dir) {
             return;
@@ -696,7 +707,8 @@ fn clear_noted(note: &Path) {
             .is_some_and(|n| n.starts_with(".dropwire-") && n.ends_with(".part"));
         if ours {
             let _ = std::fs::remove_file(&temp);
-            if std::fs::symlink_metadata(&target).is_ok_and(|m| m.is_file() && m.len() == 0) {
+            let reserved = std::fs::symlink_metadata(&target);
+            if !empty && reserved.is_ok_and(|m| m.is_file() && m.len() == 0) {
                 let _ = std::fs::remove_file(&target);
             }
             remove_empty_folders(&target, &dest);
@@ -766,7 +778,7 @@ pub(crate) async fn save(
         let reserved = if std::fs::symlink_metadata(&target).is_ok() {
             Err(io::ErrorKind::AlreadyExists.into())
         } else {
-            note.set(&temp, &target, dest);
+            note.set(&temp, &target, dest, file.hash == Hash::EMPTY);
             std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -1234,8 +1246,8 @@ mod tests {
         let mut note = SaveNote::start(notes, "id");
         // A longer one first: only the latest line may count.
         let long = dest.join("x".repeat(200));
-        note.set(&long.join(".dropwire-id-9.part"), &long, dest);
-        note.set(&temp, &target, dest);
+        note.set(&long.join(".dropwire-id-9.part"), &long, dest, false);
+        note.set(&temp, &target, dest, false);
         std::fs::write(&temp, b"half of it").unwrap();
         std::fs::write(&target, content).unwrap();
         (temp, target)
@@ -1264,6 +1276,21 @@ mod tests {
         clear_unfinished(&notes);
         assert!(!temp.exists());
         assert_eq!(std::fs::read(&target).unwrap(), b"content");
+    }
+
+    /// The app went away after an empty file took its name, but before that was
+    /// noted. It looks like a reservation, and is a received file.
+    #[test]
+    fn a_received_empty_file_is_kept() {
+        let work = tempfile::tempdir().unwrap();
+        let (notes, dest) = (work.path().join(NOTES_DIR), work.path().join("inbox"));
+        let target = dest.join("pics").join("empty.txt");
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::write(&target, b"").unwrap();
+        let temp = target.with_file_name(".dropwire-id-0.part");
+        SaveNote::start(&notes, "id").set(&temp, &target, &dest, true);
+        clear_unfinished(&notes);
+        assert!(target.exists());
     }
 
     #[test]
