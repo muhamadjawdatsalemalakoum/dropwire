@@ -1,10 +1,10 @@
 //! "Preview before you accept" — `Core::inspect` must report the transfer's
 //! file list, sizes, count, and total WITHOUT downloading any file content.
 
-use irohcore::CoreError;
+use irohcore::{CoreError, Progress};
 
 mod common;
-use common::{dir_size, local_core, make_payload, wait_done, wait_ready};
+use common::{dir_size, drain_until_terminal, local_core, make_payload, wait_done, wait_ready};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn inspect_lists_files_without_downloading() {
@@ -167,4 +167,32 @@ async fn a_truncated_code_is_invalid_not_offline() {
         .receive(cut, work.path().join("out"))
         .await
         .is_err());
+}
+
+/// Opening a code on the device that made it says so. It used to read as if
+/// the sender were offline, or the code expired.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_code_opened_where_it_was_made_says_so() {
+    let data = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let src = work.path().join("a.bin");
+    std::fs::write(&src, make_payload(1000)).unwrap();
+    let core = local_core(data.path()).await;
+    let (_id, mut ss) = core.send(src).await.unwrap();
+    let ticket = wait_ready(&mut ss).await;
+
+    let refused = core.inspect(ticket.clone()).await.unwrap_err();
+    assert_eq!(refused.kind(), "other");
+    assert!(
+        refused.to_string().contains("made on this device"),
+        "{refused}"
+    );
+
+    let (_, mut rs) = core.receive(ticket, work.path().join("out")).await.unwrap();
+    match drain_until_terminal(&mut rs).await {
+        Some(Progress::Error { message, .. }) => {
+            assert!(message.contains("made on this device"), "{message}")
+        }
+        other => panic!("expected an error, got {other:?}"),
+    }
 }

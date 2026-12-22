@@ -97,6 +97,19 @@ const MAX_HASH_SEQ_BYTES: u64 = (MAX_FILES as u64 + 1) * 32;
 const TOO_LARGE: &str = "This transfer is too large to open: it lists more than 100000 files, \
      or its list of names is bigger than 16 MB.";
 
+/// Said when a code is opened on the device that made it.
+const OWN_CODE: &str =
+    "This code was made on this device. Open it on the device that should get the files.";
+
+/// Refuse a code this very device made. It cannot connect to itself, and the
+/// failure that causes reads as if the sender were offline.
+fn check_not_ours(core: &Core, ticket: &BlobTicket) -> Result<()> {
+    if ticket.addr().id == core.inner.router.endpoint().id() {
+        return Err(CoreError::Other(anyhow!(OWN_CODE)));
+    }
+    Ok(())
+}
+
 /// Run `fetch`, giving up once `received` (anything that grows as data comes in)
 /// has not changed for `limit`.
 async fn unless_stalled<T>(
@@ -377,6 +390,7 @@ impl Core {
         let parsed: BlobTicket = ticket
             .parse()
             .map_err(|_| CoreError::InvalidTicket(ticket.clone()))?;
+        check_not_ours(self, &parsed)?;
         let endpoint = self.inner.router.endpoint();
         let hash = parsed.hash();
 
@@ -587,6 +601,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
     let endpoint = core.inner.router.endpoint();
     let hf = ticket.hash_and_format();
     let hash = ticket.hash();
+    check_not_ours(&core, &ticket)?;
 
     // Connect to the provider (bounded, so an offline sender fails cleanly).
     let connecting = tokio::time::timeout(
