@@ -628,10 +628,15 @@ const tests = {
   const { BROWSER = 'chromium', CHROMIUM_PATH } = process.env;
   const browser = await playwright[BROWSER].launch({ executablePath: BROWSER === 'chromium' && CHROMIUM_PATH || undefined });
   let failed = 0;
-  await Promise.all(Object.entries(tests).filter(([name]) => !only || name.includes(only)).map(async ([name, run]) => {
-    try { await run(browser); console.log('ok    ' + name); }
+  const test = async (name) => {
+    try { await tests[name](browser); console.log('ok    ' + name); }
     catch (e) { failed++; console.error(`FAIL  ${name}\n${String(e.stack).slice(0, 1200)}`); }
-  }));
+  };
+  const names = Object.keys(tests).filter((name) => !only || name.includes(only));
+  // The one that measures time has the machine to itself. The rest run together.
+  const timed = names.filter((name) => name.startsWith('preview'));
+  for (const name of timed) await test(name);
+  await Promise.all(names.filter((name) => !timed.includes(name)).map(test));
   await browser.close();
   process.exitCode = failed ? 1 : 0;
 })();
