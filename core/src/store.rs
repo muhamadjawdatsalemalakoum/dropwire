@@ -30,7 +30,7 @@ use n0_future::StreamExt;
 
 use crate::catalog::{Status, TransferRecord};
 use crate::error::Result;
-use crate::progress::{Direction, TransferId};
+use crate::progress::{Direction, ErrorCode, TransferId};
 
 /// The ALPN advertised/dialed for the blobs protocol.
 ///
@@ -159,6 +159,23 @@ fn start_over(blobs_dir: &Path) -> Result<()> {
     // Last, so that a crash half way through is found and finished next time.
     std::fs::remove_file(blobs_dir.join("blobs.db")).context("remove the damaged blob store")?;
     Ok(())
+}
+
+/// Whether the store has stopped working for good. Its database gives up at the
+/// first write that fails, which in practice means the disk was full at that
+/// moment. Nothing can be sent or received from then on, whatever is freed,
+/// until the store is opened again.
+pub(crate) async fn has_stopped(store: &Store) -> bool {
+    store.tags().get("any").await.is_err()
+}
+
+/// Whether the disk that `dir` is on has no room left. Asked after the store
+/// failed to keep something, because it does not say why it could not.
+pub(crate) fn disk_is_full(dir: &Path) -> bool {
+    let probe = dir.join("space-check");
+    let written = std::fs::write(&probe, vec![1u8; 1024 * 1024]);
+    let _ = std::fs::remove_file(&probe);
+    written.is_err_and(|e| crate::fail::io_reason(&e).0 == ErrorCode::DiskFull)
 }
 
 /// Tags that hold a receive's data are named after the transfer.
@@ -383,6 +400,19 @@ mod tests {
         ];
         want.sort();
         assert_eq!(tag_names(&store).await, want);
+    }
+
+    #[tokio::test]
+    async fn a_store_that_stopped_is_noticed() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = open(&dir.path().join("blobs")).await.unwrap();
+        assert!(!has_stopped(&store).await);
+        assert!(!disk_is_full(dir.path()));
+        // What a failed write to its database does to it.
+        store.shutdown().await.unwrap();
+        assert!(has_stopped(&store).await);
+        let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
+        assert_eq!(left.len(), 1, "the check for space leaves nothing behind");
     }
 
     #[tokio::test]

@@ -58,6 +58,11 @@ use catalog::Catalog;
 use discover::NearbyState;
 use offer::ConsentCtx;
 
+/// Said when nothing can be sent or received until the app is started again.
+const STORE_STOPPED: &str =
+    "Dropwire could not write to its storage, most likely because the disk \
+     was full. Free some space, then quit Dropwire and open it again.";
+
 /// How long [`Core::shutdown`] waits for running receives to stop. The app
 /// gives a shutdown 3 seconds in all.
 const CLOSE_GRACE: Duration = Duration::from_secs(1);
@@ -245,6 +250,29 @@ impl Core {
         for id in removed {
             store::release_receive(&self.inner.store, id).await;
         }
+    }
+
+    /// What to tell the user when something failed because the store has
+    /// stopped. The error itself is an internal one then, the same for every
+    /// transfer tried, with nothing in it that they could act on.
+    pub(crate) async fn store_failure(&self) -> Option<fail::Stopped> {
+        if !store::has_stopped(&self.inner.store).await {
+            return None;
+        }
+        let code = if store::disk_is_full(&self.inner.config.data_dir) {
+            ErrorCode::DiskFull
+        } else {
+            ErrorCode::Other
+        };
+        Some(fail::Stopped::new(code, STORE_STOPPED))
+    }
+
+    /// The code and message a failed transfer ends with.
+    pub(crate) async fn describe(&self, e: anyhow::Error) -> (ErrorCode, String) {
+        fail::describe(&match self.store_failure().await {
+            Some(stopped) => e.context(stopped),
+            None => e,
+        })
     }
 
     /// Gracefully shut down the engine. Running receives stop first and stay

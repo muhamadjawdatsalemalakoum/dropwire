@@ -54,7 +54,7 @@ impl Core {
         tokio::spawn(async move {
             if let Err(e) = run_send(core.clone(), id, paths, tx, token).await {
                 tracing::warn!("send {id} failed: {e:#}");
-                let (code, message) = crate::fail::describe(&e);
+                let (code, message) = core.describe(e).await;
                 let _ = tx_err.send(Progress::Error { id, code, message }).await;
                 core.inner
                     .catalog

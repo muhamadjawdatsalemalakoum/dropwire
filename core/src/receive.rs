@@ -335,7 +335,7 @@ impl Core {
                 Ok(ended) => ended,
                 Err(e) => {
                     tracing::warn!("receive {id} failed: {e:#}");
-                    let (code, message) = fail::describe(&e);
+                    let (code, message) = core.describe(e).await;
                     // A dropped connection has already marked the record
                     // Interrupted (resumable); anything else still running failed.
                     core.inner.catalog.lock().await.fail_if_active(id);
@@ -363,6 +363,17 @@ impl Core {
     /// names and sizes are committed by the ticket's BLAKE3 hash, so they cannot
     /// be faked. Requires the sender to be online (it is a live connection).
     pub async fn inspect(&self, ticket: String) -> Result<TransferPreview> {
+        let e = match self.preview(ticket).await {
+            Ok(preview) => return Ok(preview),
+            Err(e) => e,
+        };
+        Err(match self.store_failure().await {
+            Some(stopped) => anyhow::Error::new(e).context(stopped).into(),
+            None => e,
+        })
+    }
+
+    async fn preview(&self, ticket: String) -> Result<TransferPreview> {
         let parsed: BlobTicket = ticket
             .parse()
             .map_err(|_| CoreError::InvalidTicket(ticket.clone()))?;
@@ -878,7 +889,8 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
         return Ok(finish_stopped(run).await);
     }
     if !failed.is_empty() {
-        return Err(anyhow!(export::describe_failures(&failed, attempted)));
+        let message = export::describe_failures(&failed, attempted);
+        return Err(fail::Stopped::new(ErrorCode::Other, message).into());
     }
 
     let stats = TransferStats {
@@ -983,12 +995,21 @@ async fn download_failed(
                 ErrorCode::Other,
                 "The sender could not provide all of the data. Ask them to send it again.",
             )),
+        // The store could not keep what arrived, and does not say why.
+        _ if !store::has_stopped(&core.inner.store).await
+            && store::disk_is_full(&core.inner.config.data_dir) =>
+        {
+            anyhow::Error::new(e).context(fail::Stopped::new(
+                ErrorCode::DiskFull,
+                "could not store what arrived: the disk is full",
+            ))
+        }
         _ => anyhow::Error::new(e).context("the download stopped"),
     }
 }
 
 /// Said when the app closes with a receive running.
-const CLOSED: &str = "Dropwire was closed before this finished. Resume it to carry on.";
+const CLOSED: &str = "Dropwire was closed before this finished.";
 
 /// End a receive that was stopped. A pause keeps what it downloaded, for
 /// [`Core::resume`], and so does closing the app. A cancel lets it go: that
