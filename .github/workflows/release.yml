@@ -12,8 +12,9 @@
 #      as a prerelease; any other tag becomes the Latest release.
 # The tag must match the version in Cargo.toml (v1.0.0 <-> 1.0.0), or nothing
 # is built: the installers are named after that version.
-# Release notes written by hand beforehand must be saved as a DRAFT for the
-# tag; a release that is already published is never rebuilt in place.
+# Release notes come from docs/releases/<tag>.md when that file exists, and from
+# CHANGELOG.md otherwise. A draft that already exists for the tag keeps its own.
+# A release that is already published is never rebuilt in place.
 # If a leg fails, the release stays a draft that only maintainers can see.
 # Re-run the failed jobs; the publish job runs again once they pass.
 #
@@ -98,7 +99,11 @@ jobs:
             fi
             echo "Reusing draft release $id for $TAG."
           else
-            notes=$(cat <<'EOF'
+            written="docs/releases/$TAG.md"
+            if [ -f "$written" ]; then
+              notes=$(cat "$written")
+            else
+              notes=$(cat <<'EOF'
           **Dropwire @TAG@**: free, private, peer-to-peer file transfer.
 
           Send any file straight from one device to another: end-to-end encrypted, resumable,
@@ -106,9 +111,9 @@ jobs:
 
           ### Changes
           EOF
-            )
-            changes=$(awk '/^## \[/{show=($2 == "[" substr(ENVIRON["TAG"],2) "]"); next} show' CHANGELOG.md)
-            notes="$notes"$'\n\n'"$changes"$'\n\n'$(cat <<'EOF'
+              )
+              changes=$(awk '/^## \[/{show=($2 == "[" substr(ENVIRON["TAG"],2) "]"); next} show' CHANGELOG.md)
+              notes="$notes"$'\n\n'"$changes"$'\n\n'$(cat <<'EOF'
           ### Downloads
           - **Windows**: `_x64-setup.exe`
           - **macOS**: `_universal.dmg` (Apple Silicon + Intel)
@@ -123,9 +128,10 @@ jobs:
 
           What changed: see [CHANGELOG.md](https://github.com/@REPO@/blob/@TAG@/CHANGELOG.md).
           EOF
-            )
-            notes=${notes//@TAG@/$TAG}
-            notes=${notes//@REPO@/$GITHUB_REPOSITORY}
+              )
+              notes=${notes//@TAG@/$TAG}
+              notes=${notes//@REPO@/$GITHUB_REPOSITORY}
+            fi
             id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
               -f tag_name="$TAG" -f name="Dropwire $TAG" -f body="$notes" \
               -F draft=true -F prerelease="$PRERELEASE" --jq .id)

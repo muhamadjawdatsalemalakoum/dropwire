@@ -6,6 +6,82 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-22
+
+A new interface, and an engine that no longer gives up. A transfer now survives a lid that closes,
+Wi-Fi that changes and a computer that falls asleep, and the window shows what it is doing the whole
+time. Dropwire 2 sends to and receives from every 1.x version, so both sides do not have to update
+together.
+
+### Added
+
+- **The wire shows the transfer as it happens.** Left to right is how much has arrived, up is how fast.
+  Speed and time left stand next to it, a lost connection leaves a mark, and the finished picture
+  stays with its average speed. Point at the line to read the speed at that spot.
+  ([#81](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/81))
+- **A dropped connection comes back by itself.** A receive tries again for up to 30 minutes and asks
+  only for what is missing. Before, it stopped and waited for you.
+  ([#69](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/69))
+- **Pause and Resume**, also after closing the app.
+  ([#70](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/70))
+- **Send from anywhere.** Drop files anywhere in the window, paste files or a picture copied in another
+  app, or use "Send to > Dropwire" in Explorer.
+  ([#51](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/51))
+- **Copy message.** The code with a short note and the download link, for someone who has never heard of
+  Dropwire. ([#52](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/52))
+- **Paste the whole message.** Receive finds the code in it, also when a chat wrapped or quoted it, and
+  says when it was cut off. ([#58](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/58))
+- **Tap a device to send to it**, or drop files on it. No code, no order to remember.
+  ([#64](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/64))
+- **See where files go and whether they fit** before anything downloads, and change the folder there.
+  ([#59](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/59))
+- **The computer stays awake** while something is moving, and the taskbar or dock shows how far it is.
+  ([#77](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/77))
+- **Quitting asks first** when it would stop a transfer or a code someone may still use.
+  ([#78](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/78))
+- Activity groups transfers by day, shows how much of an interrupted one arrived, filters by sent and
+  received, and pauses or cancels in place.
+  ([#71](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/71))
+
+### Changed
+
+- Every screen, dialog and the tray panel were redrawn. One transfer is the subject of the screen, and
+  every screen fits the smallest window without scrolling.
+- Text has at least 4.5:1 contrast in both themes, every action works from the keyboard, and reduced
+  motion takes effect the moment it is switched on.
+  ([#82](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/82))
+- On macOS the window buttons are on the left, in the usual order.
+  ([#83](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/83))
+- A code is ready ten seconds sooner on a network without internet.
+- The app is built for speed instead of size. Transfers have about an eighth more room on a fast network,
+  for 5 MB more on disk. ([#90](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/90))
+- iroh 1.1.0, checked in both directions against Dropwire 1.1.0.
+  ([#90](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/90))
+
+### Fixed
+
+- A damaged data store, which a power cut can cause, made the app hang at every start. It is recognised
+  now and a new one is started.
+- When the app went away while saving, or a receive was stopped just as its first file was saved, the
+  next attempt saved the whole folder as "Photos (1)".
+  ([#111](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/111))
+- A device key that could not be read for a moment was replaced, which made the device a stranger to the
+  ones that knew it.
+- Cancel did nothing for up to 15 seconds while the sender was still being looked for.
+- A full disk is called a full disk, whichever disk it is.
+- The list of a folder with tens of thousands of files failed to load on a slow connection.
+- Received data kept its size in the app's own storage after many small files.
+- Quitting in the middle of a save left a half-written file.
+
+The rest of the list is in [#106](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/106).
+
+### For contributors
+
+- The interface tests run on every pull request, in the two engines the app ships in.
+- [Architecture](ARCHITECTURE.md) and [design](docs/DESIGN.md) are rewritten for 2.0, and every part of
+  the app has [an epic](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues?q=is%3Aissue+label%3Aepic)
+  with its history and its plans.
+
 ## [1.1.0] - 2026-12-21
 
 - **Dependencies.** Updated the locked versions of cookie, curve25519-dalek, rustix, serde_json, url and pin-project-lite following RustSec and registry checks.
@@ -369,7 +445,8 @@ turned up.
 - CI (engine tests on Linux + Windows) and a cross-platform release workflow
   (Windows, macOS, Linux) that publishes downloads automatically.
 
-[Unreleased]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v0.3.0-beta.6...v1.0.0
 [0.3.0-beta.6]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v0.3.0-beta.5...v0.3.0-beta.6

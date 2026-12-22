@@ -1,7 +1,7 @@
 # Build iroh-relay from the iroh monorepo at a pinned tag.
-# VERIFY (ARCHITECTURE.md §13.7): set IROH_REF to the tag matching the app's iroh 1.0.x.
+# Keep IROH_REF at the iroh version in the root Cargo.toml.
 FROM rust:1-bookworm AS build
-ARG IROH_REF=v1.0.0
+ARG IROH_REF=v1.1.0
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git build-essential cmake perl \
  && rm -rf /var/lib/apt/lists/*

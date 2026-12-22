@@ -1,6 +1,6 @@
 # Keep the pinned action SHAs fresh. Actions are pinned to commits so a
 # compromised upstream tag cannot silently enter the release pipeline, which
-# publishes signed installers under this account. Dependabot raises a PR when
+# publishes installers under this account. Dependabot raises a PR when
 # any of them moves, so pinning does not mean going stale.
 version: 2
 updates:

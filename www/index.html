@@ -4,32 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="vEcIuvfhUNfEeme2_DPPvnTYOYJ-Xln-GSd3JtJGYL4" />
-  <title>Dropwire: Free P2P File Transfer, No Account Needed</title>
-  <meta name="description" content="Send large files directly between Windows, macOS and Linux with Dropwire. Free, open source, end-to-end encrypted and resumable. No account needed." />
+  <title>Dropwire: send any file straight to another computer</title>
+  <meta name="description" content="Send files of any size straight from one computer to another. Free, open source, end-to-end encrypted, and it carries on when the connection drops. Windows, macOS and Linux." />
   <meta name="color-scheme" content="light dark" />
   <link rel="canonical" href="https://muhamadjawdatsalemalakoum.github.io/dropwire/" />
 
-  <!-- Open Graph / social -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Dropwire" />
   <meta property="og:locale" content="en_US" />
-  <meta property="og:title" content="Dropwire: Free P2P File Transfer, No Account Needed" />
-  <meta property="og:description" content="Free, open-source, end-to-end encrypted, peer-to-peer file transfer for Windows, Mac &amp; Linux. No accounts. No servers holding your files." />
+  <meta property="og:title" content="Dropwire: send any file straight to another computer" />
+  <meta property="og:description" content="Send files of any size straight from one computer to another. Free, open source, end-to-end encrypted, and it carries on when the connection drops. Windows, macOS and Linux." />
   <meta property="og:url" content="https://muhamadjawdatsalemalakoum.github.io/dropwire/" />
   <meta property="og:image" content="https://muhamadjawdatsalemalakoum.github.io/dropwire/og.png" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Dropwire: send any file, straight to their device. Free, open source, end-to-end encrypted, no accounts." />
+  <meta property="og:image:alt" content="Dropwire. Send files directly between computers." />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Dropwire: Free P2P File Transfer, No Account Needed" />
-  <meta name="twitter:description" content="Free, open-source, end-to-end encrypted, peer-to-peer file transfer for Windows, Mac &amp; Linux. No accounts. No servers holding your files." />
-  <meta name="twitter:image" content="https://muhamadjawdatsalemalakoum.github.io/dropwire/og.png" />
 
   <link rel="icon" href="favicon.svg" />
   <meta name="theme-color" id="meta-theme-color" content="#f8faff" />
   <link rel="manifest" href="site.webmanifest" />
   <link rel="apple-touch-icon" href="favicon.svg" />
+  <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin />
 
   <!-- Prevent theme flash: set theme before first paint -->
   <script>
@@ -47,71 +44,112 @@
 
   <link rel="stylesheet" href="styles.css" />
 
-  <!-- Structured data (schema.org) -->
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "Dropwire",
-    "description": "Free, open-source, peer-to-peer file transfer app. Send files directly device to device, end-to-end encrypted (QUIC/TLS 1.3), no accounts, no servers holding your files. Works across the internet, not just LAN. For Windows, macOS, and Linux.",
-    "url": "https://muhamadjawdatsalemalakoum.github.io/dropwire/",
-    "image": "https://muhamadjawdatsalemalakoum.github.io/dropwire/og.png",
-    "applicationCategory": "UtilitiesApplication",
-    "operatingSystem": ["Windows", "macOS", "Linux"],
-    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-    "isAccessibleForFree": true,
-    "softwareVersion": "1.1.0",
-    "@id": "https://akoum.me/products/dropwire#software",
-    "releaseNotes": "https://akoum.me/blog/dropwire-1-1-release-notes",
-    "screenshot": "https://muhamadjawdatsalemalakoum.github.io/dropwire/screenshots/app-light.webp",
-    "downloadUrl": "https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest",
-    "author": { "@type": "Person", "@id": "https://akoum.me#person", "name": "Muhamad J. Akoum", "url": "https://akoum.me/" },
-    "license": "https://github.com/muhamadjawdatsalemalakoum/dropwire#license",
-    "isBasedOn": "https://www.iroh.computer/",
-    "keywords": "file transfer, peer-to-peer, p2p, end-to-end encrypted, privacy, no accounts, open source, WeTransfer alternative, AirDrop alternative",
-    "sameAs": ["https://github.com/muhamadjawdatsalemalakoum/dropwire", "https://akoum.me/products/dropwire"]
-  }
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "@id": "https://akoum.me/products/dropwire#software",
+ "name": "Dropwire",
+ "description": "Send files straight from one computer to another. Free, open source and end-to-end encrypted, for Windows, macOS and Linux. No account, no size limit, and it carries on when the connection drops.",
+ "url": "https://muhamadjawdatsalemalakoum.github.io/dropwire/",
+ "image": "https://muhamadjawdatsalemalakoum.github.io/dropwire/og.png",
+ "screenshot": "https://muhamadjawdatsalemalakoum.github.io/dropwire/screenshots/app-sending.webp",
+ "applicationCategory": "UtilitiesApplication",
+ "operatingSystem": "Windows 10, macOS 10.15, Linux",
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "USD"
+ },
+ "isAccessibleForFree": true,
+ "softwareVersion": "2.0.0",
+ "datePublished": "2026-12-22",
+ "releaseNotes": "https://akoum.me/blog/dropwire-2",
+ "downloadUrl": "https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest",
+ "license": "https://github.com/muhamadjawdatsalemalakoum/dropwire#license",
+ "author": {
+  "@type": "Person",
+  "@id": "https://akoum.me#person",
+  "name": "Muhamad J. Akoum",
+  "url": "https://akoum.me/"
+ },
+ "sameAs": [
+  "https://github.com/muhamadjawdatsalemalakoum/dropwire",
+  "https://akoum.me/products/dropwire"
+ ]
+}
   </script>
   <script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
   {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": [
-      {"@type":"Question","name":"Is it really free?","acceptedAnswer":{"@type":"Answer","text":"Yes. It's genuinely free, and open source. There's no paid tier, no file-size paywall, and no ads. Because your files travel directly between devices, there's no storage bill to pass on to you."}},
-      {"@type":"Question","name":"How is it private?","acceptedAnswer":{"@type":"Answer","text":"Transfers are end-to-end encrypted using QUIC over TLS 1.3. The connection is authenticated and encrypted between the two devices, so only the sender and receiver can read the contents. You don't create an account, and there's no profile or contact list to harvest. Treat the share code like a one-time key: it's served to the first device that connects, and others are refused, so share it with the person you mean to."}},
-      {"@type":"Question","name":"What if a direct connection can't be made?","acceptedAnswer":{"@type":"Answer","text":"Most transfers connect directly, device to device. When a network (some strict firewalls or mobile carriers) won't allow that, Dropwire falls back to n0's free public relay, run by the team behind iroh, so the transfer still completes. We don't run any servers ourselves. The relay only forwards already-encrypted data, so it cannot read your files, and it doesn't store them. You'll see a clear 'direct' or 'relayed' badge so you always know how a transfer is travelling."}},
-      {"@type":"Question","name":"What if the sender is offline or the code has expired?","acceptedAnswer":{"@type":"Answer","text":"You won't be left waiting. If the sender isn't online or the code is no longer being shared, Dropwire tells you clearly instead of spinning forever, so you know to ask for a fresh code rather than wonder if it's stuck."}},
-      {"@type":"Question","name":"Do I need an account?","acceptedAnswer":{"@type":"Answer","text":"No. There's nothing to sign up for, no email, no password. Install Dropwire, pick a file, share the code. That's the whole flow on both ends."}},
-      {"@type":"Question","name":"Is my data stored anywhere?","acceptedAnswer":{"@type":"Answer","text":"No. Dropwire doesn't upload your files to a cloud or keep copies. The data moves directly from your device to the recipient's. Even in the relay-fallback case, the relay only passes encrypted bytes through in transit, and nothing is retained after the transfer finishes."}},
-      {"@type":"Question","name":"How is Dropwire different from WeTransfer?","acceptedAnswer":{"@type":"Answer","text":"WeTransfer uploads your files to its servers during transfer and limits file size on the free tier. Dropwire sends files peer-to-peer, directly from your device to theirs. Nothing is uploaded to anyone's cloud, there's no size limit, and it's free and open source. WeTransfer is web-based; Dropwire is a desktop app for Windows, macOS, and Linux."}},
-      {"@type":"Question","name":"Is there an AirDrop alternative for Windows and Linux?","acceptedAnswer":{"@type":"Answer","text":"Yes, Dropwire. AirDrop is Apple-only and works on the local network. Tools like Snapdrop and LocalSend add Windows, Linux, and Android but stay LAN-only. Dropwire gives you the same nearby-device experience on a local network, where the other machine simply appears in a list and you tap it, and it also works across the internet with a share code. One app covers both cases instead of two."}},
-      {"@type":"Question","name":"Can I send to a device on the same network without a code?","acceptedAnswer":{"@type":"Answer","text":"Yes. With nearby sharing on, Dropwire apps on the same network find each other automatically and appear as one-tap targets, so you don't need to copy a code around. Nothing is sent until both sides confirm: you tap a device, they get a dialog showing what's coming and can accept or decline. Each device also shows a short pairing code you can read aloud to check you're connected to the right machine. If you turn nearby sharing off, your device stops advertising itself and refuses incoming requests."}},
-      {"@type":"Question","name":"How is Dropwire different from Send Anywhere?","acceptedAnswer":{"@type":"Answer","text":"Send Anywhere is free to use but closed-source and runs its own servers, with a paid tier for more. Dropwire is open source and peer-to-peer. We run no servers ourselves, and n0's free public relay is only a fallback that can't read your encrypted data. Dropwire is free forever, and you can audit or modify the code."}}
-    ]
-  }
-  </script>
-  <script type="application/ld+json">
+   "@type": "Question",
+   "name": "Is it really free?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. No paid version, no size limit and no ads. Files go from one computer to the other, so there is no storage to pay for. The code is open source."
+   }
+  },
   {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "name": "Dropwire",
-    "url": "https://muhamadjawdatsalemalakoum.github.io/dropwire/",
-    "logo": "https://muhamadjawdatsalemalakoum.github.io/dropwire/og.png",
-    "description": "Free, open-source, privacy-first peer-to-peer file transfer.",
-    "sameAs": ["https://github.com/muhamadjawdatsalemalakoum/dropwire", "https://www.linkedin.com/in/akoum/"],
-    "founder": { "@type": "Person", "name": "Muhamad J. Akoum", "url": "https://akoum.me/", "sameAs": "https://www.linkedin.com/in/akoum/" },
-    "contactPoint": { "@type": "ContactPoint", "contactType": "technical support", "url": "https://github.com/muhamadjawdatsalemalakoum/dropwire/issues" }
-  }
-  </script>
-  <script type="application/ld+json">
+   "@type": "Question",
+   "name": "Who can see my files?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "You and the person you send them to. They are encrypted between the two computers with TLS 1.3 over QUIC. Nobody in between can read them, and no copy is kept anywhere."
+   }
+  },
   {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "Dropwire",
-    "url": "https://muhamadjawdatsalemalakoum.github.io/dropwire/",
-    "description": "Private, direct file transfer. Free and open source.",
-    "publisher": { "@type": "Organization", "name": "Dropwire" }
+   "@type": "Question",
+   "name": "What does \"relayed\" mean?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Some networks do not allow a direct connection between two computers. Then an encrypted relay passes the bytes on. It sees who talks to whom and how much, never what. The relays are run by n0, who make the networking library Dropwire is built on. Every transfer shows whether it is direct or relayed."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "What if the connection drops?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Dropwire tries again by itself for up to 30 minutes and asks only for the parts that are missing. After that, or after closing the app, press Resume in Activity. The sender has to be sharing still."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does the other person need Dropwire too?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes, on Windows, macOS or Linux. Copy message puts the code and the download link together, so they know what to do. There is no phone or browser version yet."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How long does a code work?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "For as long as you keep sharing, and for one receiver. The first device that opens it takes it, and everyone else is refused. Stop sharing or quit, and the code stops working."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Can I send without a code?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "On the same network, yes. Drop the files on the other computer under Nearby and they are asked whether they want them. A short pairing code on both screens lets you check that it is really them."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Why does Windows or macOS warn me about it?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "The installers are not code-signed yet. On Windows choose More info, then Run anyway. On a Mac open System Settings, Privacy & Security, and choose Open Anyway. Every release has checksums and a signed record of the build, so you can check that a download comes from the public source code."
+   }
   }
+ ]
+}
   </script>
 </head>
 <body>
@@ -123,15 +161,13 @@
         <span class="brand-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="39" height="24" viewBox="0 0 62 36"><g fill="currentColor"><path d="M0 32 12 4h8l2 13L32 4h8l-5 28h-8l2.6-14.8L18 32l-2.4-15L9 32ZM36.8 32 50 4h8l4 28h-8l-.5-4.6h-6L45.6 32Zm13.1-11.2h3L52 15Z" fill-rule="evenodd"/></g></svg></span>
         <span class="brand-name">Dropwire</span>
       </a>
-
       <nav class="site-nav" aria-label="Primary">
         <a href="#how">How it works</a>
-        <a href="#why">Why Dropwire</a>
+        <a href="#private">Privacy</a>
         <a href="guides/">Guides</a>
-        <a href="#faq">FAQ</a>
-        <a class="nav-github" href="https://github.com/muhamadjawdatsalemalakoum/dropwire" rel="noopener">GitHub</a>
+        <a href="#faq">Questions</a>
+        <a class="nav-github" href="https://github.com/muhamadjawdatsalemalakoum/dropwire">GitHub</a>
       </nav>
-
       <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark theme">
         <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <circle cx="12" cy="12" r="4.2" fill="currentColor" />
@@ -155,23 +191,14 @@
 
   <main id="main" tabindex="-1">
 
-    <!-- ======================= HERO ======================= -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="container hero-inner">
-        <p class="eyebrow"><a href="https://akoum.me/">Muhamad J. Akoum</a> · Open source</p>
-        <h1 id="hero-title">Dropwire<span>.</span></h1>
-        <p class="subhead">Send a whole folder with one code. The other person picks what to save. End-to-end encrypted, with no account required.</p>
-
-        <div class="cta-row">
-          <a class="btn btn-primary" href="#download">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M12 3v10m0 0l-4-4m4 4l4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"
-                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            Download v1.1.0
-          </a>
-          <a class="btn btn-secondary" href="https://github.com/muhamadjawdatsalemalakoum/dropwire" rel="noopener">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <div class="hero-copy">
+          <h1 id="hero-title">Send any file straight to another computer<span>.</span></h1>
+          <p class="subhead">No account, no size limit, and no server holding your files. When the connection drops, it carries on.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" id="get" href="#download">Download</a>
+            <a class="btn btn-secondary" href="https://github.com/muhamadjawdatsalemalakoum/dropwire"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49
                 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.62.07-.62
                 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07
@@ -179,504 +206,203 @@
                 1.71.12 2.5.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0
                 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.04 10.04 0
                 0 0 22 12.25C22 6.58 17.52 2 12 2z" fill="currentColor" />
-            </svg>
-            View on GitHub
-          </a>
-        </div>
-
-        <p class="cta-note">
-          Windows · macOS · Linux
-        </p>
-
-        <!-- Product Hunt listing as a plain local link: the hosted badge image would
-             contact producthunt.com on every page load, so nothing loads from there
-             until the visitor clicks. -->
-        <a class="ph-badge" href="https://www.producthunt.com/products/dropwire"
-           target="_blank" rel="noopener noreferrer">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
-            <path d="M8 3.5l5 8H3z" fill="currentColor" />
-          </svg>
-          Featured on Product Hunt
-        </a>
-      </div>
-
-    </section>
-
-    <!-- ======================= SEE IT IN ACTION ======================= -->
-    <section id="see" class="section section-muted" aria-labelledby="see-title">
-      <div class="container">
-        <div class="section-head">
-          <h2 id="see-title">See it in action</h2>
-          <p class="section-sub">Dropwire 1.1.0 shows large folders 100 files at a time and keeps your selections when a download stops. <a href="https://akoum.me/blog/dropwire-1-1-release-notes">Read the release notes</a>.</p>
-        </div>
-
-        <div class="video-head">
-          <h3 class="video-title">A transfer, start to finish</h3>
-          <p class="video-sub">
-            Just over a minute: drop a file, share the one-time code, and watch it land on the
-            other device. This video shows the earlier interface. See the current screens below.
-          </p>
-        </div>
-
-        <div class="video-embed" data-yt="44nKg6aQw0k">
-          <button class="video-embed-btn" type="button" aria-label="Play the Dropwire demo video (loads YouTube only on click)">
-            <img class="video-embed-poster" src="video-poster.png" width="1280" height="720" loading="lazy"
-              alt="Dropwire demo video: a file travelling directly from a Windows laptop to a Mac over a glowing wire, with no cloud and no account" />
-            <span class="video-embed-play" aria-hidden="true">
-              <svg viewBox="0 0 80 80" width="80" height="80" focusable="false">
-                <circle cx="40" cy="40" r="40" fill="#8ccaff" />
-                <path d="M33 26l22 14-22 14z" fill="#07162c" />
-              </svg>
-            </span>
-          </button>
-          <p class="video-embed-note">Nothing from YouTube loads until you press play.</p>
-        </div>
-
-        <div class="showcase">
-          <figure class="shot-row">
-            <div class="shot-media frameless">
-              <img src="screenshots/app-send.webp" width="1920" height="1260" loading="lazy"
-                alt="Dropwire file transfer app sending a folder: a one-time transfer code with its QR, a progress wire at 61 percent on a direct route, and nearby devices listed below" />
-            </div>
-            <figcaption class="shot-copy">
-              <h3>Pick a file, get a code and QR</h3>
-              <p>Drag in a file, several at once, or a whole folder. Dropwire hands you a one-time transfer code and a matching QR. The moment the transfer starts, the picker collapses to a bar so the transfer is the subject of the screen.</p>
-            </figcaption>
-          </figure>
-
-          <figure class="shot-row reverse">
-            <div class="shot-media frameless">
-              <img src="screenshots/app-preview.webp" width="1920" height="1260" loading="lazy"
-                alt="Dropwire peer-to-peer transfer preview: six file names and sizes with checkboxes, behind direct and verified-by-the-code badges, waiting for the recipient to accept" />
-            </div>
-            <figcaption class="shot-copy">
-              <h3>See what is coming, before you accept</h3>
-              <p>Names, sizes, and count, <strong>verified by the code</strong> so the sender cannot fake them. Untick anything you do not want. Nothing is saved until you accept.</p>
-            </figcaption>
-          </figure>
-
-          <figure class="shot-row">
-            <div class="shot-media frameless">
-              <img src="screenshots/app-nearby-offer.webp" width="1920" height="1260" loading="lazy"
-                alt="A nearby Dropwire device asking to send six files, showing both pairing codes side by side so the two people can compare them aloud" />
-            </div>
-            <figcaption class="shot-copy">
-              <h3>On the same network, skip the code</h3>
-              <p>Tap a device and it asks them first. Both sides confirm, and each shows a pairing code you read aloud to check you are talking to the right machine. Turn sharing off and you are invisible.</p>
-            </figcaption>
-          </figure>
-
-          <figure class="shot-row reverse">
-            <div class="shot-media frameless">
-              <img src="screenshots/app-activity.webp" width="1920" height="1260" loading="lazy"
-                alt="Dropwire activity list: one transfer in flight at 61 percent, and four earlier transfers marked done, interrupted, and failed" />
-            </div>
-            <figcaption class="shot-copy">
-              <h3>Everything in flight, and everything before</h3>
-              <p>One place for what is running and what already ran, stored on your device only. An interrupted download offers to resume from where it stopped, and any row opens the full detail: route, timing, and the verified file list.</p>
-            </figcaption>
-          </figure>
-
-          <figure class="shot-row">
-            <div class="shot-media frameless">
-              <img src="screenshots/app-light.webp" width="1920" height="1260" loading="lazy"
-                alt="Dropwire in its light theme, showing the drop area and the nearby devices list" />
-            </div>
-            <figcaption class="shot-copy">
-              <h3>Light, dark or automatic</h3>
-              <p>Use the half-circle in the header to switch themes, or choose Auto in Settings to follow your system.</p>
-            </figcaption>
-          </figure>
-        </div>
-
-        <div class="install-showcase">
-          <h3 class="install-title">It stays out of the way</h3>
-          <div class="install-pair is-app">
-            <figure>
-              <img class="frameless-img" src="screenshots/app-tray.webp" width="720" height="940" loading="lazy"
-                alt="The Dropwire tray panel: a drop area, a list of recent transfers, and an Open Dropwire button" />
-              <figcaption>Drop files on the tray panel, or paste a code there, and Dropwire opens straight to it.</figcaption>
-            </figure>
-            <figure>
-              <img class="frameless-img" src="screenshots/app-welcome.webp" width="1920" height="1260" loading="lazy"
-                alt="Dropwire first-run screen explaining what it does, with a single Set up this device button" />
-              <figcaption>First run takes two screens. Nearby devices cannot see you until you finish.</figcaption>
-            </figure>
+            </svg> View the code</a>
           </div>
-          <p class="install-note">Closing the window keeps Dropwire running, so people can still reach you.</p>
+          <p class="cta-note">Free, for Windows, macOS and Linux. 2.0.0 is out: <a href="https://akoum.me/blog/dropwire-2">What&rsquo;s new</a></p>
         </div>
 
-        <div class="install-showcase">
-          <h3 class="install-title">Stable installers for Windows, macOS &amp; Linux</h3>
-          <div class="install-pair">
-            <figure>
-              <img src="screenshots/install-windows.png" width="536" height="414" loading="lazy"
-                alt="Branded Dropwire installer on Windows" />
-              <figcaption>Windows</figcaption>
-            </figure>
-            <figure>
-              <img src="screenshots/install-mac.png" width="1200" height="799" loading="lazy"
-                alt="Dropwire drag-to-Applications installer on macOS" />
-              <figcaption>macOS</figcaption>
-            </figure>
+        <!-- The app's own wire (ui/wire.js), fed with made-up numbers. -->
+        <div class="demo" id="demo">
+          <p class="sr-only">A simulated transfer. A line between two computers draws the speed as files arrive. The connection is lost half way, comes back by itself and the transfer finishes.</p>
+          <div class="demo-card" aria-hidden="true">
+            <div class="demo-head">
+              <div><p class="demo-name">Field recordings</p><p class="demo-sub">61 files to Studio</p></div>
+              <span class="demo-pill">direct</span>
+            </div>
+            <div class="demo-read">
+              <p class="demo-pct" id="demo-pct">Sent</p>
+              <p class="demo-now"><b id="demo-rate">1.3 GB in 17 s</b><span id="demo-left">77 MB/s on average</span></p>
+            </div>
+            <div id="demo-wire"></div>
           </div>
-          <p class="install-note">Linux ships as an AppImage, <code>.deb</code>, or <code>.rpm</code>.</p>
-          <p class="install-note">The installers are not code-signed yet, so the first time you open Dropwire your
-          system warns about an unverified developer. On Windows, choose More info, then Run anyway. On a Mac,
-          choose Open Anyway in System Settings, under Privacy &amp; Security.</p>
+          <div class="demo-foot">
+            <span>A simulation, drawn by the app&rsquo;s own code</span>
+            <button type="button" id="demo-go" hidden>Cut the connection</button>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ======================= HOW IT WORKS ======================= -->
     <section id="how" class="section" aria-labelledby="how-title">
       <div class="container">
         <div class="section-head">
-          <h2 id="how-title">How it works</h2>
-          <p class="section-sub">Three steps. No sign-up, no upload to anyone&rsquo;s cloud. Peer-to-peer and encrypted end to end.</p>
+          <h2 id="how-title">Drop it. Pass the code on. Done.</h2>
         </div>
-
-        <ol class="steps">
-          <li class="step">
-            <div class="step-num" aria-hidden="true">1</div>
-            <h3>Pick files or a folder</h3>
-            <p>Drag them in or browse. You can drop several files at once, a whole folder goes as one resumable transfer, and nothing is copied to a server first.</p>
-          </li>
-          <li class="step">
-            <div class="step-num" aria-hidden="true">2</div>
-            <h3>Share the code, or tap a nearby device</h3>
-            <p>Dropwire gives you a one-time transfer code and a matching QR. Copy the code into any chat, and they paste it into Receive. On the same network you can skip the code entirely: the other device shows up under Nearby devices, and you just tap Send here.</p>
-          </li>
-          <li class="step">
-            <div class="step-num" aria-hidden="true">3</div>
-            <h3>They preview, accept &amp; receive</h3>
-            <p>They see exactly what&rsquo;s being sent (names, sizes, count) and accept. Then it moves device to device, end-to-end encrypted, with a live progress bar.</p>
-          </li>
-        </ol>
+        <div class="showcase">
+          <figure class="shot-row">
+            <div class="shot-media"><img src="screenshots/app-send.webp" width="1280" height="840" loading="lazy" alt="Dropwire before anything is sent: one large area to drop files on, and the computers nearby underneath" /></div>
+            <figcaption class="shot-copy">
+              <h3>Drop files anywhere in the window</h3>
+              <p>Folders too, as large as you like. Or paste what you copied in Explorer, Finder or a browser. Nothing is uploaded: the files stay where they are until the other side asks for them.</p>
+            </figcaption>
+          </figure>
+          <figure class="shot-row reverse">
+            <div class="shot-media"><img src="screenshots/app-ready.webp" width="1280" height="840" loading="lazy" alt="A folder ready to send, with a button that copies a message holding the code" /></div>
+            <figcaption class="shot-copy">
+              <h3>Copy the message and send it</h3>
+              <p>In any chat or mail. It holds a code for one receiver, and says where to get Dropwire. On the same network you skip this part: drop the files on the other computer and they are asked.</p>
+            </figcaption>
+          </figure>
+          <figure class="shot-row">
+            <div class="shot-media"><img src="screenshots/app-preview.webp" width="1280" height="840" loading="lazy" alt="The receiver sees six files with their sizes and a checkbox each, the folder they go to and the free space" /></div>
+            <figcaption class="shot-copy">
+              <h3>They look before they take</h3>
+              <p>Paste the whole message and Dropwire finds the code in it. The names and sizes come first, with where the files go and whether they fit. They tick what they want. Nothing they already have is replaced.</p>
+            </figcaption>
+          </figure>
+        </div>
       </div>
     </section>
 
-    <!-- ======================= WHY DROPWIRE ======================= -->
-    <section id="why" class="section section-muted" aria-labelledby="why-title">
+    <section id="arrives" class="section section-muted" aria-labelledby="arrives-title">
       <div class="container">
         <div class="section-head">
-          <h2 id="why-title">Why Dropwire</h2>
-          <p class="section-sub">Free, open-source, and private by design: no accounts, no tracking, no server holding your files.</p>
+          <h2 id="arrives-title">It arrives anyway</h2>
+          <p class="section-sub">Real transfers meet real computers: lids close, Wi-Fi changes, laptops fall asleep.</p>
         </div>
-
+        <figure class="wide-shot"><img src="screenshots/app-reconnecting.webp" width="1280" height="840" loading="lazy" alt="A transfer that lost its connection at 38 percent. The line marks the spot, and Dropwire is about to try again" /></figure>
         <div class="cards">
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 21s-7-4.5-7-10V6l7-3 7 3v5c0 5.5-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-            <h3>Free forever</h3>
-            <p>No trial, no premium tier, no &ldquo;upgrade to send big files.&rdquo; Dropwire is free and open source, today and later.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-            </div>
-            <h3>Truly private</h3>
-            <p>Every transfer is end-to-end encrypted (QUIC / TLS 1.3). There&rsquo;s no account to make and no profile to mine. The code is your key.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="17" r="2" fill="currentColor"/><path d="M8.5 13.5a5 5 0 0 1 7 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M5.5 10.5a9 9 0 0 1 13 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-            </div>
-            <h3>Nearby devices, no code</h3>
-            <p>On the same network, Dropwire apps find each other automatically and show up as one-tap targets. Tap a device, they confirm, and it sends. Both sides confirm every transfer, and each shows a pairing code you can read aloud to be sure it&rsquo;s really them. Switch nearby sharing off and your device is invisible.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-            </div>
-            <h3>One code, one recipient</h3>
-            <p>A code isn&rsquo;t a public link. It works for the first device that connects, and everyone after that is turned away. It also stops working once you stop sharing. Your file goes to the person you meant, not whoever forwards the code.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
-            </div>
-            <h3>See before you accept</h3>
-            <p>The receiver previews exactly what&rsquo;s coming (names, sizes, and count) and approves before a single byte downloads. Not what you expected? Decline in one tap, and the sender is told right away. Both sides see when the other device connects, live.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 7h10M4 12h10M4 17h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M17 8.5l2 2 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-            <h3>Take only what you want</h3>
-            <p>Sending a folder? The receiver can untick anything they don&rsquo;t need and download just the files they choose. The rest is never transferred.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="18" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><line x1="8.5" y1="12" x2="15.5" y2="12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-            </div>
-            <h3>Direct peer-to-peer</h3>
-            <p>Your bytes go straight from one device to the other. Devices find each other over the public Mainline DHT, and n0&rsquo;s free public relay is only a fallback. There are no servers we run, and nothing in the middle stores your files or sees them in the clear.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><path d="M20 11a8 8 0 1 0-1.6 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-            <h3>Resumable</h3>
-            <p>Lost Wi-Fi mid-transfer? Reconnect and Dropwire picks up where it left off. It re-sends only the missing pieces, verified as it goes.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><rect x="3" y="4" width="18" height="4" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="10" width="18" height="4" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="16" width="18" height="4" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
-            </div>
-            <h3>Many at once</h3>
-            <p>Send and receive several transfers at the same time. Each gets its own live card with its own progress, route badge, and controls.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><path d="M9 18c-4 1-4-2-6-2.5M15 21v-3.5c0-1 .2-1.6-.5-2.2 2.3-.25 4.5-1.1 4.5-5a3.9 3.9 0 0 0-1-2.7 3.6 3.6 0 0 0-.1-2.7s-.9-.25-2.9 1.05a9 9 0 0 0-4 0C9 3.4 8.1 3.65 8.1 3.65a3.6 3.6 0 0 0-.1 2.7A3.9 3.9 0 0 0 7 9c0 3.9 2.2 4.75 4.5 5-.5.45-.5 1.1-.5 2.2V21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-            <h3>Open source</h3>
-            <p>Every line is public. Read it, audit it, build it yourself, or send a patch. Nothing is hidden, so you can check it instead of taking our word for it.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 4v4h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-            <h3>History that stays on your device</h3>
-            <p>Past transfers are listed only on your machine, never in any cloud. Resend a file in a click, or pick up an interrupted download right where it stopped.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 9h18" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="6.2" cy="6.5" r="0.9" fill="currentColor"/><circle cx="9" cy="6.5" r="0.9" fill="currentColor"/></svg>
-            </div>
-            <h3>Feels like a desktop app</h3>
-            <p>Resize the window, use the arrow keys to switch tabs and keep an eye on transfers from the tray. Choose light, dark or your system theme.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 19h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><rect x="8.5" y="14.5" width="7" height="4.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v9m0 0l-3.2-3.2M12 12l3.2-3.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-            <h3>Lives in the tray</h3>
-            <p>Closing the window keeps Dropwire reachable. The tray icon reports what is happening, and its panel takes a dropped file or a pasted code and opens the window straight to it.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.7 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.7-3.8-9S9.5 5.5 12 3z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
-            </div>
-            <h3>Works across the internet</h3>
-            <p>Not a LAN-only tool. Send to someone in the next room or on another continent. Dropwire connects across networks, with no shared Wi-Fi needed.</p>
-          </article>
+          <article class="card"><h3>It reconnects by itself</h3><p>For up to 30 minutes after the last byte. Only the missing parts are asked for, and every block is checked as it arrives.</p></article>
+          <article class="card"><h3>Pause today, resume tomorrow</h3><p>What arrived stays, also after closing the app or a power cut. Activity shows how far each transfer got.</p></article>
+          <article class="card"><h3>The computer stays awake</h3><p>While something is moving, and not a minute longer. The taskbar or dock shows how far it is, and quitting asks first.</p></article>
         </div>
       </div>
     </section>
 
-    <!-- ======================= FAQ ======================= -->
+    <section id="private" class="section" aria-labelledby="private-title">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="private-title">Between the two of you</h2>
+          <p class="section-sub">There is no Dropwire server, so there is nothing for us to see, keep or lose.</p>
+        </div>
+        <div class="cards">
+          <article class="card"><h3>Encrypted end to end</h3><p>From your computer to theirs, with TLS 1.3 over QUIC. If a relay is needed, it passes on bytes it cannot read.</p></article>
+          <article class="card"><h3>One code, one receiver</h3><p>The first device that opens a code takes it. Everyone after that is refused, and the code ends when you stop sharing.</p></article>
+          <article class="card"><h3>What you see is what comes</h3><p>The code covers every name, size and byte. A sender cannot show one thing and deliver another.</p></article>
+          <article class="card"><h3>No account, no tracking</h3><p>Nothing to sign up for and nothing sent home. Your history is a file on your computer, and you can delete it.</p></article>
+          <article class="card"><h3>Hidden when you want</h3><p>Turn Nearby off and your computer neither shows itself nor looks for others.</p></article>
+          <article class="card"><h3>Open for checking</h3><p>All of it is <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire">on GitHub</a>, from the first idea to the last bug. Every release can be traced to its source.</p></article>
+        </div>
+        <p class="more"><a href="https://github.com/muhamadjawdatsalemalakoum/dropwire/blob/main/docs/PRIVACY.md">Exactly what others can see</a></p>
+      </div>
+    </section>
+
+    <section class="section section-muted" aria-labelledby="tray-title">
+      <div class="container pair">
+        <img src="screenshots/app-tray.webp" width="720" height="940" loading="lazy" alt="The tray panel: a place to drop files, a folder on its way and two earlier transfers" />
+        <div class="shot-copy">
+          <h2 id="tray-title">Close the window. It keeps going.</h2>
+          <p>Dropwire stays in the tray or menu bar, so what you share stays reachable. Drop files on the little panel, or look there to see what is on its way.</p>
+          <p>Light, dark or like your system. Every part works from the keyboard, and with motion turned off nothing moves that does not have to.</p>
+        </div>
+      </div>
+    </section>
+
     <section id="faq" class="section" aria-labelledby="faq-title">
       <div class="container container-narrow">
-        <div class="section-head">
-          <h2 id="faq-title">Honest answers</h2>
-          <p class="section-sub">The questions worth asking about anything that touches your files.</p>
-        </div>
-
+        <div class="section-head"><h2 id="faq-title">Questions</h2></div>
         <div class="faq-list">
-          <details class="faq-item" open>
-            <summary>
-              <span>Is it really free?</span>
-              <span class="chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-body">
-              <p>Yes. It&rsquo;s genuinely free, and open source. There&rsquo;s no paid tier, no file-size paywall, and no ads.
-              Because your files travel directly between devices, there&rsquo;s no storage bill to pass on to you.</p>
-            </div>
-          </details>
-
           <details class="faq-item">
-            <summary>
-              <span>How is it private?</span>
-              <span class="chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-body">
-              <p>Transfers are end-to-end encrypted using QUIC over TLS 1.3. The connection is authenticated and encrypted
-              between the two devices, so only the sender and receiver can read the contents. You don&rsquo;t create an
-              account, and there&rsquo;s no profile or contact list to harvest. Treat the share code like a one-time key:
-              it&rsquo;s served to the first device that connects, and others are refused, so share it with the person you mean to.</p>
-            </div>
+            <summary><span>Is it really free?</span><span class="chevron" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>Yes. No paid version, no size limit and no ads. Files go from one computer to the other, so there is no storage to pay for. The code is open source.</p></div>
           </details>
-
           <details class="faq-item">
-            <summary>
-              <span>What if a direct connection can&rsquo;t be made?</span>
-              <span class="chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-body">
-              <p>Most transfers connect directly, device to device. When a network (some strict firewalls or mobile
-              carriers) won&rsquo;t allow that, Dropwire falls back to n0&rsquo;s free public relay, run by the team
-              behind iroh, so the transfer still completes. We don&rsquo;t run any servers ourselves. The relay only
-              forwards already-encrypted data, so it <strong>cannot read your files</strong>,
-              and it doesn&rsquo;t store them. You&rsquo;ll see a clear &ldquo;direct&rdquo; or &ldquo;relayed&rdquo;
-              badge so you always know how a transfer is travelling.</p>
-            </div>
+            <summary><span>Who can see my files?</span><span class="chevron" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>You and the person you send them to. They are encrypted between the two computers with TLS 1.3 over QUIC. Nobody in between can read them, and no copy is kept anywhere.</p></div>
           </details>
-
           <details class="faq-item">
-            <summary>
-              <span>What if the sender is offline or the code has expired?</span>
-              <span class="chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-body">
-              <p>You won&rsquo;t be left waiting. If the sender isn&rsquo;t online or the code is no longer being shared,
-              Dropwire tells you clearly instead of spinning forever, so you know to ask for a fresh code rather
-              than wonder if it&rsquo;s stuck.</p>
-            </div>
+            <summary><span>What does &ldquo;relayed&rdquo; mean?</span><span class="chevron" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>Some networks do not allow a direct connection between two computers. Then an encrypted relay passes the bytes on. It sees who talks to whom and how much, never what. The relays are run by n0, who make the networking library Dropwire is built on. Every transfer shows whether it is direct or relayed.</p></div>
           </details>
-
           <details class="faq-item">
-            <summary>
-              <span>Do I need an account?</span>
-              <span class="chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-body">
-              <p>No. There&rsquo;s nothing to sign up for, no email, no password. Install Dropwire, pick a file, share the
-              code. That&rsquo;s the whole flow on both ends.</p>
-            </div>
+            <summary><span>What if the connection drops?</span><span class="chevron" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>Dropwire tries again by itself for up to 30 minutes and asks only for the parts that are missing. After that, or after closing the app, press Resume in Activity. The sender has to be sharing still.</p></div>
           </details>
-
           <details class="faq-item">
-            <summary>
-              <span>Is my data stored anywhere?</span>
-              <span class="chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-body">
-              <p>No. Dropwire doesn&rsquo;t upload your files to a cloud or keep copies. The data moves directly from your
-              device to the recipient&rsquo;s. Even in the relay-fallback case, the relay only passes encrypted bytes
-              through in transit, and nothing is retained after the transfer finishes.</p>
-            </div>
+            <summary><span>Does the other person need Dropwire too?</span><span class="chevron" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>Yes, on Windows, macOS or Linux. Copy message puts the code and the download link together, so they know what to do. There is no phone or browser version yet.</p></div>
           </details>
-
           <details class="faq-item">
-            <summary>
-              <span>How is Dropwire different from WeTransfer?</span>
-              <span class="chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-body">
-              <p>WeTransfer uploads your files to its servers during transfer and limits file size on the free
-              tier. Dropwire sends files peer-to-peer, directly from your device to theirs. Nothing is
-              uploaded to anyone&rsquo;s cloud, there&rsquo;s no size limit, and it&rsquo;s free and open source.
-              WeTransfer is web-based; Dropwire is a desktop app for Windows, macOS, and Linux.</p>
-            </div>
+            <summary><span>How long does a code work?</span><span class="chevron" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>For as long as you keep sharing, and for one receiver. The first device that opens it takes it, and everyone else is refused. Stop sharing or quit, and the code stops working.</p></div>
           </details>
-
           <details class="faq-item">
-            <summary>
-              <span>Is there an AirDrop alternative for Windows and Linux?</span>
-              <span class="chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-body">
-              <p>Yes, Dropwire. AirDrop is Apple-only and works on the local network. Tools like Snapdrop
-              and LocalSend add Windows, Linux, and Android but stay LAN-only. Dropwire gives you the same
-              <strong>nearby-device</strong> experience on a local network, where the other machine simply
-              appears in a list and you tap it, and it also works <strong>across the internet</strong> with a
-              share code. One app covers both cases instead of two.</p>
-            </div>
+            <summary><span>Can I send without a code?</span><span class="chevron" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>On the same network, yes. Drop the files on the other computer under Nearby and they are asked whether they want them. A short pairing code on both screens lets you check that it is really them.</p></div>
           </details>
-
           <details class="faq-item">
-            <summary>
-              <span>Can I send to a device on the same network without a code?</span>
-              <span class="chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-body">
-              <p>Yes. With nearby sharing on, Dropwire apps on the same network find each other automatically
-              and appear as one-tap targets, so you don&rsquo;t need to copy a code around. Nothing is sent
-              until both sides confirm: you tap a device, they get a dialog showing what&rsquo;s coming and can
-              accept or decline. Each device also shows a short pairing code you can read aloud to check
-              you&rsquo;re connected to the right machine. If you turn nearby sharing off, your device stops
-              advertising itself and refuses incoming requests.</p>
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary>
-              <span>How is Dropwire different from Send Anywhere?</span>
-              <span class="chevron" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-body">
-              <p>Send Anywhere is free to use but closed-source and runs its own servers, with a paid tier for
-              more. Dropwire is open source and peer-to-peer. We run no servers ourselves, and n0&rsquo;s free public
-              relay is only a fallback that can&rsquo;t read your encrypted data. Dropwire is free forever, and
-              you can audit or modify the code.</p>
-            </div>
+            <summary><span>Why does Windows or macOS warn me about it?</span><span class="chevron" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>The installers are not code-signed yet. On Windows choose More info, then Run anyway. On a Mac open System Settings, Privacy &amp; Security, and choose Open Anyway. Every release has checksums and a signed record of the build, so you can check that a download comes from the public source code.</p></div>
           </details>
         </div>
       </div>
     </section>
 
-    <!-- ======================= DOWNLOAD CTA ======================= -->
     <section id="download" class="section download" aria-labelledby="download-title">
-      <div class="container container-narrow download-inner">
-        <h2 id="download-title">Download Dropwire: free &amp; open source</h2>
-        <p class="section-sub">Version 1.1.0, for Windows, macOS &amp; Linux. Grab the installer from GitHub, or build it from source if you prefer.</p>
-        <div class="download-buttons">
-          <a class="btn btn-primary" href="https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest" rel="noopener">Get Dropwire on GitHub</a>
+      <div class="container">
+        <div class="section-head">
+          <img class="art" src="transfer.svg" width="210" height="210" alt="" loading="lazy" />
+          <h2 id="download-title">Get Dropwire 2.0.0</h2>
+          <p class="section-sub">Works with every 1.x version, so the other side can update later.</p>
         </div>
-        <p class="platforms">Windows &middot; macOS &middot; Linux &middot; Open source &middot; No account</p>
-        <p class="cta-note">Building from source? The <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire#readme" rel="noopener">README</a> walks you through it.</p>
+        <div class="systems">
+          <div class="system" data-os="windows">
+            <h3>Windows</h3><p>Windows 10 and 11</p>
+            <a class="btn btn-primary" href="https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/download/v2.0.0/Dropwire_2.0.0_x64-setup.exe">Download for Windows</a>
+          </div>
+          <div class="system" data-os="mac">
+            <h3>macOS</h3><p>10.15 and later, Apple silicon and Intel</p>
+            <a class="btn btn-primary" href="https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/download/v2.0.0/Dropwire_2.0.0_universal.dmg">Download for Mac</a>
+          </div>
+          <div class="system" data-os="linux">
+            <h3>Linux</h3><p>Ubuntu 22.04, Debian 12, Fedora and later</p>
+            <a class="btn btn-primary" href="https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/download/v2.0.0/Dropwire_2.0.0_amd64.AppImage">Download AppImage</a>
+            <p class="also"><a href="https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/download/v2.0.0/Dropwire_2.0.0_amd64.deb">.deb</a> or <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/download/v2.0.0/Dropwire-2.0.0-1.x86_64.rpm">.rpm</a></p>
+          </div>
+        </div>
+        <p class="install-note">The first start shows a warning, because the installers are not code-signed yet. On Windows choose <b>More info</b>, then <b>Run anyway</b>. On a Mac open <b>System Settings</b>, <b>Privacy &amp; Security</b>, and choose <b>Open Anyway</b>. <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest">All files and checksums</a></p>
       </div>
     </section>
   </main>
 
-  <!-- ======================= FOOTER ======================= -->
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <a class="brand" href="#main" aria-label="Dropwire home">
-          <span class="brand-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="39" height="24" viewBox="0 0 62 36"><g fill="currentColor"><path d="M0 32 12 4h8l2 13L32 4h8l-5 28h-8l2.6-14.8L18 32l-2.4-15L9 32ZM36.8 32 50 4h8l4 28h-8l-.5-4.6h-6L45.6 32Zm13.1-11.2h3L52 15Z" fill-rule="evenodd"/></g></svg></span>
-          <span class="brand-name">Dropwire</span>
-        </a>
-        <p class="footer-tagline">By <a href="https://akoum.me/">Muhamad J. Akoum</a>.</p>
+        <a class="brand" href="#main" aria-label="Dropwire home"><span class="brand-mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="39" height="24" viewBox="0 0 62 36"><g fill="currentColor"><path d="M0 32 12 4h8l2 13L32 4h8l-5 28h-8l2.6-14.8L18 32l-2.4-15L9 32ZM36.8 32 50 4h8l4 28h-8l-.5-4.6h-6L45.6 32Zm13.1-11.2h3L52 15Z" fill-rule="evenodd"/></g></svg></span><span class="brand-name">Dropwire</span></a>
+        <p class="footer-tagline">Made by <a href="https://akoum.me/">Muhamad J. Akoum</a>, with <a href="https://www.iroh.computer/">iroh</a>.</p>
       </div>
-
       <nav class="footer-links" aria-label="Footer">
         <div class="footer-col">
           <h3>Project</h3>
-          <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire" rel="noopener">GitHub</a>
-          <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire#readme" rel="noopener">Docs</a>
-          <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire#license" rel="noopener">License</a>
+          <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire">GitHub</a>
+          <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire/blob/main/ARCHITECTURE.md">How it is built</a>
+          <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap">Roadmap</a>
+          <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire/blob/main/CHANGELOG.md">Changelog</a>
         </div>
         <div class="footer-col">
-          <h3>Learn</h3>
-          <a href="#how">How it works</a>
-          <a href="#why">Why Dropwire</a>
+          <h3>Help</h3>
           <a href="guides/">Guides</a>
-          <a href="#faq">FAQ</a>
+          <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire/discussions">Ask a question</a>
+          <a href="https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/new/choose">Report a problem</a>
+          <a href="https://www.producthunt.com/products/dropwire">Product Hunt</a>
         </div>
       </nav>
     </div>
-
-    <div class="container footer-bottom">
-      <p class="made-with">Made with <a href="https://www.iroh.computer/" rel="noopener">iroh</a> · Built by <a href="https://www.linkedin.com/in/akoum/" rel="noopener">Muhamad J. Akoum</a>.</p>
-      <p class="privacy-note">
-        Privacy-first by design: no trackers, no analytics, no accounts. Your files are yours.
-      </p>
-    </div>
+    <div class="container footer-bottom"><p class="privacy-note">This page has no trackers, no analytics and no cookies, like the app.</p></div>
   </footer>
 
-  <!-- Lightbox: tap a screenshot to view it full-size (native <dialog>) -->
-  <dialog id="lightbox" class="lightbox" aria-label="Screenshot viewer">
-    <button type="button" class="lightbox-close" aria-label="Close">&times;</button>
-    <img class="lightbox-img" alt="" />
-  </dialog>
-
   <script src="script.js"></script>
+  <script src="wire.js"></script>
+  <script src="demo.js"></script>
 </body>
 </html>

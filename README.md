@@ -5,243 +5,127 @@
   <img src="branding/wordmark.svg" alt="Dropwire" width="300" />
 </picture>
 
-<br /><br />
+### Send any file straight to another computer.
 
-<img src="branding/promo.png" alt="Dropwire and three overlapping file sheets. Send files directly between computers, end-to-end encrypted." width="880" />
+No account, no size limit, no server holding your files.<br />
+End-to-end encrypted, and it carries on when the connection drops.
 
-<br /><br />
+[![CI](https://github.com/muhamadjawdatsalemalakoum/dropwire/actions/workflows/ci.yml/badge.svg)](https://github.com/muhamadjawdatsalemalakoum/dropwire/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/muhamadjawdatsalemalakoum/dropwire?label=release&color=1667D9&labelColor=0A2042)](https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest)
+![Windows, macOS and Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-1667D9?labelColor=0A2042)
+[![MIT or Apache-2.0](https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-1667D9?labelColor=0A2042)](#license)
 
-A peer-to-peer file-transfer app built on [iroh](https://iroh.computer): no accounts,
-no file-size limits, no server in the middle holding your data. End-to-end encrypted,
-resumable, and open source.
+[**Download**](https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest) ·
+[What's new in 2.0](https://akoum.me/blog/dropwire-2) ·
+[How it works](ARCHITECTURE.md) ·
+[Privacy](docs/PRIVACY.md) ·
+[Roadmap](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap)
 
 <br />
 
-![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-3DA35D)
-![Platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2C333D)
-![Built with iroh](https://img.shields.io/badge/built%20with-iroh-1667D9?labelColor=0A2042)
-![Latest release](https://img.shields.io/github/v/release/muhamadjawdatsalemalakoum/dropwire?label=release&color=3DA35D)
-
-[**Download**](https://github.com/muhamadjawdatsalemalakoum/dropwire/releases) ·
-[Architecture](ARCHITECTURE.md) ·
-[Privacy](docs/PRIVACY.md) ·
-[Contributing](CONTRIBUTING.md)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="www/screenshots/app-sending-dark.webp" />
+  <img src="www/screenshots/app-sending.webp" width="900" alt="Dropwire sending a folder: 61 percent, the speed drawn as a line between the two computers, the time left, and the computers nearby" />
+</picture>
 
 </div>
 
----
+## Send something
 
-> [**Download Dropwire 1.1.0**](https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest) ·
-> [Release notes](https://akoum.me/blog/dropwire-1-1-release-notes) · [Full changelog](CHANGELOG.md)
+1. **Drop** files or folders anywhere in the window. Pasting them works too.
+2. **Copy message** and send it in any chat. It holds the code and says where to get Dropwire.
+3. They **paste the whole message** into Dropwire, look at the list of files, and press Receive.
 
-## What's new in 1.1.0
+On the same network you don't need a code: drop the files on the other computer under **Nearby**, and
+they say yes.
 
-- **Redesigned desktop and tray.** Drop files anywhere, choose a nearby device or share a code. Switch between Send, Receive and Activity with the keyboard.
-- **Large folders.** Browse 100 files per page, with up to 100,000 files per transfer. Selections carry over as you browse.
-- **Recovery.** Resume an interrupted download even after saving a different selection from the same shared folder.
-- **Nearby devices.** Incoming offers wait their turn. Dropwire remembers a device only after a successful transfer with it.
-- **Transfer controls.** Cancel a send while it starts, stop sharing after delivery and check which files were renamed on receipt.
+## Why people use it
+
+- **It arrives.** Close the lid, change Wi-Fi, lose the connection. Dropwire reconnects by itself and
+  asks only for what is missing. Pause today, resume tomorrow.
+- **It's between the two of you.** Files go directly from computer to computer. When no direct path can be
+  made, an encrypted relay passes on bytes it cannot read. One code works for one receiver.
+- **You see it before it's yours.** The names and sizes come first, and are proven by the code. Pick what
+  you want. Nothing you already have is ever replaced.
+- **You know what's going on.** The line between the computers draws the speed as it goes, with the time
+  left next to it.
+- **There's nothing to sign up for.** No account, no ads, no tracking, and no paid version.
+
+**When something else is a better fit.** In the same room, [LocalSend](https://localsend.org) and AirDrop are
+great. In a terminal, [croc](https://github.com/schollz/croc) and
+[magic-wormhole](https://github.com/magic-wormhole/magic-wormhole) are. If the other person can't install
+anything, use a service with a download link. Dropwire is for sending something big or private to one person,
+anywhere, from a window that explains itself.
 
 ## Install
 
-Grab the installer for your system from the
-[latest release](https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest):
+Get the file for your system from the [latest release](https://github.com/muhamadjawdatsalemalakoum/dropwire/releases/latest):
 
-| System | File | Notes |
-| ------ | ---- | ----- |
-| Windows 10 / 11 | `Dropwire_<version>_x64-setup.exe` | Installs for your user account |
-| macOS 10.15+ | `Dropwire_<version>_universal.dmg` | One app for Apple Silicon and Intel |
-| Linux | `.AppImage`, `.deb` or `.rpm` | Ubuntu 22.04+, Debian 12+, Fedora and relatives |
+| System | File |
+| --- | --- |
+| Windows 10 and 11 | `Dropwire_<version>_x64-setup.exe` |
+| macOS 10.15 and later, Apple silicon and Intel | `Dropwire_<version>_universal.dmg` |
+| Ubuntu 22.04+, Debian 12+, Fedora and relatives | `.AppImage`, `.deb` or `.rpm` |
 
-The installers are not code-signed yet, so the first launch shows a warning. On Windows
-choose **More info → Run anyway**; on macOS open **System Settings → Privacy & Security** and
-choose **Open Anyway**. To check a download is the one this repository built:
+The installers are not code-signed yet ([#97](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/97)), so
+the first start shows a warning. On Windows choose **More info**, then **Run anyway**. On macOS open **System
+Settings → Privacy & Security** and choose **Open Anyway**.
+
+You can check that a download was built by this repository:
 
 ```sh
-sha256sum -c SHA256SUMS --ignore-missing
 gh attestation verify Dropwire_<version>_x64-setup.exe --repo muhamadjawdatsalemalakoum/dropwire
 ```
 
-## Why Dropwire
+Dropwire 2 works with every 1.x version, so the other side can update later.
 
-Most "easy" file-transfer tools make you pick a poison: LocalSend only works on the same
-Wi-Fi; magic-wormhole and croc are command-line tools; Send Anywhere and WeTransfer route
-your files through their servers with size caps and ads. Dropwire is the missing option:
+## A look around
 
-- **Free forever.** No limits, no subscriptions, no ads.
-- **Truly private.** End-to-end encrypted. No account, no sign-in, no tracking. We never
-  see your files, and neither does anyone else.
-- **See it before you accept.** The receiver previews exactly what's coming (file names, sizes,
-  and count) and approves before a single byte downloads. Both sides see, live, when the other
-  device connects.
-- **Nearby devices, no code needed.** Dropwire apps on the same network find each other
-  automatically and appear as one-tap targets. Tap a device, they confirm, and it sends.
-  Both sides confirm every transfer, and each side shows a pairing code you can read aloud
-  to check you're talking to the right device. Turn nearby sharing off and your device is
-  invisible: it stops advertising and refuses incoming requests.
-- **Direct, peer-to-peer.** Your file goes straight from your device to theirs. When a
-  direct connection isn't possible, it falls back to an encrypted relay that still can't
-  read a single byte.
-- **Works across the internet**, not just your local network.
-- **Resumable.** A dropped connection picks up where it left off. Only the missing
-  pieces are re-sent, verified end to end as they arrive.
-- **Take only what you want.** Receiving a folder? Untick the files you don't need;
-  only what you choose is transferred.
-- **One code, one recipient.** A code isn't a public link: it's served to the first
-  device that connects, and others are refused. It also stops working once you stop
-  sharing.
-- **Several at once.** Run multiple sends and receives in parallel, each with its own
-  live progress and a direct-vs-relayed badge.
-- **Desktop controls.** Resize the window, switch themes and follow active transfers in the tray.
-- **Stays out of the way.** It lives in the tray, so closing the window keeps you reachable
-  by the people you are already talking to. Devices you have transferred with are
-  remembered, and can optionally skip the consent step. Trust never grants access on its
-  own: they still confirm on their side, and you still see the file list first.
-- **Open source.** Dual-licensed MIT / Apache-2.0. Audit it, fork it, self-host it.
+**Receive.** Paste the message you got. You see what's in it, where it goes and whether it fits.
+
+![The preview: six files with their sizes and a checkbox each, the folder they go to and the free space](www/screenshots/app-preview.webp)
+
+**A connection that drops** is a mark on the line, not the end of the transfer.
+
+![A transfer at 38 percent that lost its connection, trying again in a few seconds](www/screenshots/app-reconnecting.webp)
+
+**Activity** keeps what you sent and received, on this computer only. Resume, send again or open the folder
+from the row.
+
+![Activity: transfers grouped by day, one running and one that can be resumed](www/screenshots/app-activity.webp)
+
+**The tray panel** takes files and shows what's on its way, with the window closed.
+
+<img src="www/screenshots/app-tray.webp" width="360" alt="The tray panel with a folder on its way and earlier transfers" />
 
 ## How it works
 
-1. **Pick** files or a folder, or drop them on the window.
-2. **Share** the one-time transfer code Dropwire gives you: copy it into any chat, and
-   they paste it into Receive.
-3. The other person enters the code, **previews exactly what's being sent (names, sizes,
-   and count) and accepts** (or declines, and you're told instantly). Then it runs
-   **directly, device to device**, with a live direct-vs-relayed badge.
+Every device has its own key, and a code names the sender's. The devices find each other through the public
+Mainline DHT and connect over QUIC with TLS 1.3. The code also holds one BLAKE3 hash that covers every
+name, size and byte, so each block is checked as it arrives and an interrupted transfer knows exactly what
+it has. [iroh](https://iroh.computer) does the hard networking. [ARCHITECTURE.md](ARCHITECTURE.md) has the
+whole story, with diagrams.
 
-On the same network, you can skip the code entirely: the other device shows up under
-**Nearby devices**, you tap **Send here**, and they get a confirm dialog. Nothing moves
-until both sides agree, and the receiver still previews the real file list before saving.
+## Build it
 
-Under the hood: each device has a stable cryptographic identity (you "dial a key, not an
-IP"); peers find each other via DNS/DHT discovery; the connection is QUIC with TLS 1.3;
-content is verified end-to-end with BLAKE3 so resume and integrity come for free.
-
-## In the app
-
-**Dropwire 1.1.0** brings the MA mark, colors and typography of [akoum.me](https://akoum.me/) to the desktop. These
-screenshots show sample transfers. [Read the 1.1.0 release notes](https://akoum.me/blog/dropwire-1-1-release-notes).
-
-### Send
-
-![Dropwire's Send screen with file, folder and text actions](www/screenshots/app-send-idle.webp)
-
-![Dropwire sending a folder: the one-time transfer code with its QR, the wire at 61 percent on a direct route, and nearby devices listed underneath](www/screenshots/app-send.webp)
-
-Drop a file or a folder and you get a one-time code and a matching QR. The code is a field
-you copy, with the full value one click away, rather than a wall of characters that pushes
-the rest of the screen out of view. Once a transfer starts the picker collapses to a bar so
-the transfer is the subject of the screen. Devices on the same network sit underneath, one
-tap away, with their platform next to the hostname so two similarly named machines are easy
-to tell apart.
-
-### Receive
-
-![The verified preview: six file names and sizes, each with a checkbox, behind direct and verified-by-the-code badges](www/screenshots/app-preview.webp)
-
-Paste the code and you see the real file list before anything is written: names, sizes, and
-count, committed by the transfer code so the sender cannot fake them. Untick what you do not
-want. For large transfers, use Previous and Next to move through the list.
-The top checkbox applies to all pages. Nothing is saved until you accept.
-
-### Nearby devices
-
-![An incoming offer from a device called Loft-MBP, showing both pairing codes side by side to compare](www/screenshots/app-nearby-offer.webp)
-
-On the same network you can skip the code entirely. Both sides confirm, and each shows a
-pairing code you read aloud to check you are talking to the right machine. Turn sharing off
-and the device stops advertising and refuses incoming requests.
-
-### Activity
-
-![Activity: one transfer in flight at 61 percent, and four earlier ones marked done, interrupted, and failed](www/screenshots/app-activity.webp)
-
-Activity lists live transfers and local history. The Activity tab shows the number in progress.
-An interrupted receive offers Resume, a send that never got through offers Retry.
-
-![The detail view for a finished send: status, size, source, start time, BLAKE3 verification, and the full file list](www/screenshots/app-detail.webp)
-
-Open a row for details such as start time, progress and destination. When the
-sender is available, Dropwire can also show the verified file list.
-
-### First run
-
-![The first-run welcome screen explaining what Dropwire is, with a single Set up this device button](www/screenshots/app-welcome.webp)
-
-Two screens: what Dropwire is, then name this device and choose whether to be visible.
-Nearby devices cannot see you until you finish.
-
-### About
-
-![The About screen with Muhamad J. Akoum’s official portrait, profile links, version and source code](www/screenshots/app-about.webp)
-
-Open About from the header or Settings. The app includes the MA logo, portrait and Inter font locally.
-Profile and source links open in your usual browser.
-
-### Tray
-
-<img src="www/screenshots/app-tray.webp" width="300" alt="The tray panel: a drop area, a recent list, and an Open Dropwire button" />
-
-A tray icon that reports state at a glance, and a small panel to see what is running, drop
-something new, or paste a code. Closing the window keeps Dropwire running so nearby devices
-can still reach you.
-
-### Settings, and a light theme
-
-![Settings: device name, pairing code, device ID, destination folder, nearby sharing, and trusted devices](www/screenshots/app-settings.webp)
-
-![Dropwire in its light theme](www/screenshots/app-light.webp)
-
-
-## Repository layout
-
-```
-core/          # `irohcore`: the transfer engine (the only crate that imports iroh/iroh-blobs)
-src-tauri/     # desktop app shell (Tauri v2)
-ui/            # the desktop app's frontend (plain HTML/CSS/JS, no build step)
-www/           # static landing page
-docs/          # PRIVACY.md, DEVELOPING.md, and other docs
-branding/      # brand assets (logo, wordmark, icons)
-infra/         # optional self-hosted relay + DNS configs (the released app does not use them)
-ARCHITECTURE.md
-```
-
-## Building (developers)
-
-Requires the [Rust toolchain](https://rustup.rs) and a C toolchain (see
-[`docs/DEVELOPING.md`](docs/DEVELOPING.md) for per-OS prerequisites). No Node/JS build step: the
-UI is plain HTML/CSS/JS.
+You need [Rust](https://rustup.rs) and your system's C toolchain. There is no Node or JavaScript build step.
 
 ```sh
-cargo test -p irohcore --features test-utils   # engine tests, hermetic/offline
-cargo run  -p dropwire                         # build + launch the desktop app
-cargo tauri build                              # build installers (needs `cargo install tauri-cli`)
+cargo run -p dropwire
 ```
 
-`--features test-utils` matters: the nearby-consent and relay suites declare it as a
-required feature, so plain `cargo test` compiles them out and reports success without
-having run them. The live-multicast discovery test is additionally `#[ignore]`d; run it
-on a real network with:
+[docs/DEVELOPING.md](docs/DEVELOPING.md) covers the prerequisites, the tests and the installers.
 
-```sh
-cargo test -p irohcore --features test-utils --test nearby_mdns -- --ignored --nocapture
-```
+## Help out
 
-Two instances on one machine need separate data dirs: `cargo run -p dropwire -- --data-dir=/tmp/dw-b`.
-
-Full developer guide: [`docs/DEVELOPING.md`](docs/DEVELOPING.md). Design: [`ARCHITECTURE.md`](ARCHITECTURE.md).
-
-## Privacy
-
-Dropwire collects nothing. There are no accounts, no analytics, and no phone-home. Your
-node identity and transfer history live only on your machine. The only network services
-involved are discovery and the relay fallback, and the relay only ever forwards encrypted
-packets it cannot decrypt. See [`docs/PRIVACY.md`](docs/PRIVACY.md).
+Every part of the app has [an epic](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues?q=is%3Aissue+label%3Aepic)
+that says what it does, how it got there and what comes next. A good place to start is a
+[good first issue](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first, ask in
+[Discussions](https://github.com/muhamadjawdatsalemalakoum/dropwire/discussions), and report security problems
+[privately](SECURITY.md).
 
 ## License
 
-Dual-licensed under either of
-
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-- MIT license ([LICENSE-MIT](LICENSE-MIT))
-
-at your option. Built with [iroh](https://iroh.computer) by [n0](https://n0.computer).
+[MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), whichever you prefer. Made by
+[Muhamad J. Akoum](https://akoum.me).

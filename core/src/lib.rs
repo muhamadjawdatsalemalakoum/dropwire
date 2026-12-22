@@ -5,7 +5,7 @@
 //! this crate — [`Core`], [`Progress`], [`CoreConfig`] — and never touches an
 //! iroh-blobs type directly. That containment is deliberate: iroh-blobs is
 //! pre-1.0 and mid-rewrite, so when it changes we fix one crate, not six apps
-//! (see `ARCHITECTURE.md` §4).
+//! (see `ARCHITECTURE.md`).
 //!
 //! ## Shape
 //! - [`Core::start`] builds one long-lived endpoint + blob store + serving router.
@@ -300,7 +300,6 @@ impl Core {
         };
         let _ = tokio::time::timeout(CLOSE_GRACE, stopped).await;
         let _ = self.inner.router.shutdown().await;
-        // VERIFY (ARCHITECTURE.md §13): FsStore::shutdown() shape on 0.103.
         let _ = self.inner.store.shutdown().await;
         Ok(())
     }
