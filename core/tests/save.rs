@@ -135,7 +135,14 @@ async fn a_file_with_a_taken_name_is_saved_beside_it() {
             saved_as: "hello (1).bin".into()
         }]
     );
+    assert_eq!(second.saved_as.as_deref(), Some("hello (1).bin"));
     assert_no_leftovers(&out);
+
+    // History knows which of the two each receive is.
+    let mut saved_as: Vec<_> = receiver.transfers().await;
+    saved_as.sort_by_key(|t| t.total_bytes);
+    let saved_as: Vec<_> = saved_as.into_iter().map(|t| t.saved_as.unwrap()).collect();
+    assert_eq!(saved_as, ["hello.bin", "hello (1).bin"]);
 
     // The UI reads the rename list from the completion event as camelCase JSON.
     let json = serde_json::to_value(&second).unwrap();

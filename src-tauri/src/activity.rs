@@ -286,6 +286,8 @@ mod tests {
             id,
             ticket: String::new(),
             skipped: 0,
+            files: 1,
+            bytes: 1,
         };
         let preparing = Progress::Importing {
             id,

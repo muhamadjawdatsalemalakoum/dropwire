@@ -13,6 +13,8 @@ const COMMANDS: &[&str] = &[
     "trust_remember",
     "trust_forget",
     "write_text_file",
+    "paste_files",
+    "find_code",
     "show_main",
     "hide_tray_window",
     "set_tray_state",

@@ -1,8 +1,8 @@
-//! Text sent with "Send text".
+//! Text sent with "Send text", and pictures pasted from the clipboard.
 //!
-//! Text is not a second protocol: each snippet is written to a small file and
-//! takes the ordinary send path. Those files are often clipboard contents
-//! (passwords, keys), so they live in the app's data folder, next to the
+//! Neither is a second protocol: each snippet is written to a file and takes
+//! the ordinary send path. Those files are clipboard contents (passwords,
+//! keys, screenshots), so they live in the app's data folder, next to the
 //! transfer history, and only as long as something can still use them: a
 //! history record (Resend reads the file again) or a send that is still
 //! serving it (a large snippet is read from the file while it is served).
@@ -42,10 +42,19 @@ impl Snippets {
     }
 
     /// Write `text` to a new file and hold it until a send takes it over.
-    /// Two snippets in the same second get different names, so one can never
-    /// overwrite the other or send the wrong text on Resend.
     pub fn write(&self, text: &str) -> Result<PathBuf, String> {
-        let fail = |e: std::io::Error| format!("could not save the text to send: {e}");
+        self.write_new("shared-text", "txt", text.as_bytes())
+    }
+
+    /// The same for a PNG.
+    pub fn write_png(&self, png: &[u8]) -> Result<PathBuf, String> {
+        self.write_new("pasted-image", "png", png)
+    }
+
+    /// Two snippets in the same second get different names, so one can never
+    /// overwrite the other or send the wrong one on Resend.
+    fn write_new(&self, name: &str, extension: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+        let fail = |e: std::io::Error| format!("could not save what to send: {e}");
         std::fs::create_dir_all(&self.dir).map_err(fail)?;
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -54,12 +63,12 @@ impl Snippets {
         // Held while the file is created, so a sweep never sees it unheld.
         let mut holds = self.holds();
         for n in 0..1000u32 {
-            let name = if n == 0 {
-                format!("shared-text-{stamp}.txt")
+            let file_name = if n == 0 {
+                format!("{name}-{stamp}.{extension}")
             } else {
-                format!("shared-text-{stamp}-{n}.txt")
+                format!("{name}-{stamp}-{n}.{extension}")
             };
-            let path = self.dir.join(name);
+            let path = self.dir.join(file_name);
             let mut file = match std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -69,7 +78,7 @@ impl Snippets {
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
                 Err(e) => return Err(fail(e)),
             };
-            if let Err(e) = file.write_all(text.as_bytes()) {
+            if let Err(e) = file.write_all(bytes) {
                 drop(file);
                 let _ = std::fs::remove_file(&path);
                 return Err(fail(e));
@@ -77,7 +86,7 @@ impl Snippets {
             holds.fresh.insert(path.clone());
             return Ok(path);
         }
-        Err("could not save the text to send: too many snippets at once".into())
+        Err("could not save what to send: too many snippets at once".into())
     }
 
     /// A send is starting from `path`. If it is one of ours, hold it until

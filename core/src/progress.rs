@@ -63,6 +63,14 @@ pub enum Route {
 pub struct TransferStats {
     pub bytes: u64,
     pub seconds: f64,
+    /// How many of `bytes` the receiving device had before, from an earlier
+    /// try or an earlier transfer. They took none of `seconds`.
+    #[serde(default)]
+    pub already: u64,
+    /// Receive only: the one file or folder, in the destination, that all of
+    /// it was saved as. `None` when several lie side by side.
+    #[serde(default)]
+    pub saved_as: Option<String>,
     /// Receive only: files and top-level folders saved under a different name
     /// than the one they were sent with, because the name was already taken in
     /// the destination (nothing on disk is ever replaced), collided with another
@@ -167,6 +175,11 @@ pub enum Progress {
         /// outside it (or to a folder, or to nothing). Usually 0.
         #[serde(default)]
         skipped: usize,
+        /// How many files the code holds, and their size together.
+        #[serde(default)]
+        files: usize,
+        #[serde(default)]
+        bytes: u64,
     },
     /// Sender: a receiver started downloading file content.
     PeerJoined { id: TransferId },

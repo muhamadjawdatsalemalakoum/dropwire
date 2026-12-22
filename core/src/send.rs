@@ -272,6 +272,8 @@ async fn run_send(
             id,
             ticket: ticket_str,
             skipped,
+            files: files_count,
+            bytes: total,
         })
         .await;
 
@@ -328,7 +330,13 @@ async fn run_send(
                         .lock()
                         .await
                         .set_status(id, Status::Done, Some(body.min(total)));
-                    let _ = tx.send(Progress::Done { id, stats: TransferStats { bytes, seconds, ..Default::default() } }).await;
+                    let stats = TransferStats {
+                        bytes: body.min(total),
+                        seconds,
+                        already: body.min(total).saturating_sub(bytes),
+                        ..Default::default()
+                    };
+                    let _ = tx.send(Progress::Done { id, stats }).await;
                     // Keep serving until cancelled: the same device may come
                     // back for it (the one-to-one gate still applies).
                 }

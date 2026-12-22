@@ -11,12 +11,16 @@
 //! Saving never replaces anything already on disk: see [`plan`] and [`save`].
 
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 use std::io::{self, Seek, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
-use iroh_blobs::api::blobs::{ExportMode, ExportOptions};
+use iroh_blobs::api::blobs::{ExportMode, ExportOptions, ExportProgressItem};
 use iroh_blobs::store::fs::FsStore;
 use iroh_blobs::Hash;
+use n0_future::StreamExt;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
@@ -513,6 +517,9 @@ fn choose_root(
             Err(_) => continue,
             Ok(meta) if group.is_dir => {
                 if meta.is_dir() {
+                    if holds_no_file(&path) {
+                        return Some((cand, vec![false; group.items.len()], n));
+                    }
                     if let Some(present) = reusable_folder(&path, group) {
                         return Some((cand, present, n));
                     }
@@ -530,6 +537,33 @@ fn choose_root(
         }
     }
     None
+}
+
+/// Whether the folder at `root` holds no file, only folders that hold none
+/// either: there is nothing to mix the received files with, so the name is as
+/// good as free. What a stopped save has not cleaned up yet does not count.
+fn holds_no_file(root: &Path) -> bool {
+    // A tree with this many folders and no file is not worth walking through.
+    let mut left = 100;
+    let mut folders = vec![root.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            return false;
+        };
+        for entry in entries {
+            // The type of the entry itself: a link is not followed.
+            let Ok((entry, kind)) = entry.and_then(|e| e.file_type().map(|t| (e, t))) else {
+                return false;
+            };
+            if kind.is_dir() && left > 0 {
+                left -= 1;
+                folders.push(entry.path());
+            } else if !(kind.is_file() && is_temp_name(&entry.file_name())) {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// An existing folder can take this group only if everything the transfer
@@ -597,6 +631,20 @@ fn same_content(path: &Path, hash: &Hash) -> bool {
 /// receive's [`SaveNote`].
 pub(crate) const NOTES_DIR: &str = "saving";
 
+/// A name for the hidden file a save copies into. Never the same one twice, so
+/// clearing up after a stopped save cannot touch the file of the next.
+fn temp_name(transfer: &str, index: usize) -> String {
+    static SAVES: AtomicU64 = AtomicU64::new(0);
+    let n = SAVES.fetch_add(1, Ordering::Relaxed);
+    format!(".dropwire-{transfer}-{index}-{n}.part")
+}
+
+/// Whether `name` is one that [`temp_name`] makes.
+fn is_temp_name(name: &OsStr) -> bool {
+    name.to_str()
+        .is_some_and(|n| n.starts_with(".dropwire-") && n.ends_with(".part"))
+}
+
 /// What a save has on disk that is not a finished file.
 #[derive(Serialize, Deserialize)]
 struct Unfinished {
@@ -627,6 +675,8 @@ struct Unfinished {
 pub(crate) struct SaveNote {
     path: PathBuf,
     file: Option<std::fs::File>,
+    /// The note stays for the next start: see [`SaveNote::stopped`].
+    keep: bool,
 }
 
 impl SaveNote {
@@ -639,7 +689,11 @@ impl SaveNote {
             .and_then(|()| std::fs::File::create(&path))
             .inspect_err(|e| tracing::warn!("could not create {}: {e}", path.display()))
             .ok();
-        Self { path, file }
+        Self {
+            path,
+            file,
+            keep: false,
+        }
     }
 
     /// The save about to begin. Written as one line, so what is left of a
@@ -665,10 +719,20 @@ impl SaveNote {
         }
     }
 
+    /// The save of `temp` was stopped, and the store may not be done with it.
+    /// Leave word for the next start, in case the app closes before the last
+    /// sweep. Only of the hidden file: by then the real name may be in use.
+    fn stopped(&mut self, temp: &Path, dest: &Path) {
+        self.set(temp, temp, dest, false);
+        self.keep = true;
+    }
+
     /// The receive is over: the note goes too.
     pub(crate) fn finish(self) {
         drop(self.file);
-        let _ = std::fs::remove_file(&self.path);
+        if !self.keep {
+            let _ = std::fs::remove_file(&self.path);
+        }
     }
 }
 
@@ -698,14 +762,10 @@ fn clear_noted(note: &Path) {
     }) = serde_json::from_slice(line)
     {
         // The drive may be unplugged. Keep the note for when it is back.
-        if !temp.parent().is_some_and(Path::is_dir) {
+        if !dest.is_dir() {
             return;
         }
-        let ours = temp
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(|n| n.starts_with(".dropwire-") && n.ends_with(".part"));
-        if ours {
+        if temp.file_name().is_some_and(is_temp_name) {
             let _ = std::fs::remove_file(&temp);
             let reserved = std::fs::symlink_metadata(&target);
             if !empty && reserved.is_ok_and(|m| m.is_file() && m.len() == 0) {
@@ -728,6 +788,13 @@ fn remove_empty_folders(target: &Path, dest: &Path) {
         }
     }
 }
+
+/// How long after a stopped save its folder is looked at once more.
+const SWEEP_AFTER: Duration = Duration::from_secs(2);
+
+/// How long a stopped save waits for the store to have made its file. Under
+/// the second that closing the app allows for it.
+const SETTLE: Duration = Duration::from_millis(500);
 
 /// What happened to one planned file.
 pub(crate) enum Saved {
@@ -766,13 +833,17 @@ pub(crate) async fn save(
         .parent()
         .ok_or("the name is not safe to use")?
         .to_path_buf();
-    std::fs::create_dir_all(&parent).map_err(|e| Unsaved::from(&e))?;
 
     let leaf = file.segs.last().ok_or("the name is not safe to use")?;
-    let temp = parent.join(format!(".dropwire-{transfer}-{}.part", file.index));
+    let temp = parent.join(temp_name(transfer, file.index));
     let mut renamed = None;
     let mut n = 0;
+    let mut swept = false;
     loop {
+        if let Err(e) = std::fs::create_dir_all(&parent) {
+            note.clear();
+            return Err(Unsaved::from(&e));
+        }
         // Noted before it exists, but never while somebody else's file has the
         // name: the note may only ever point at a file this save made.
         let reserved = if std::fs::symlink_metadata(&target).is_ok() {
@@ -799,6 +870,9 @@ pub(crate) async fn save(
                     saved_as: segs.join("/"),
                 });
             }
+            // The last sweep of an earlier attempt took the empty folder away
+            // just now. It only comes once.
+            Err(e) if e.kind() == io::ErrorKind::NotFound && !swept => swept = true,
             Err(e) => {
                 note.clear();
                 return Err(Unsaved::from(&e));
@@ -811,32 +885,60 @@ pub(crate) async fn save(
         let _ = std::fs::remove_file(target);
         note.clear();
     };
-    let export = store
-        .export_with_opts(ExportOptions {
-            hash: file.hash,
-            target: temp.clone(),
-            mode: ExportMode::Copy,
-        })
-        .finish();
-    let copied = tokio::select! {
-        res = export => res.map_err(|e| {
-            let (code, why) = crate::fail::reason_of(&e);
-            Unsaved { code, why }
-        }),
-        _ = token.cancelled() => {
-            cleanup(&temp, &target);
-            remove_empty_folders(&target, dest);
-            // The store stops copying at its next chunk once nobody listens;
-            // sweep again shortly in case it created the file after our removal.
-            let dest = dest.to_path_buf();
-            tokio::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-                if std::fs::remove_file(&temp).is_ok() {
-                    remove_empty_folders(&temp, &dest);
-                }
-            });
-            return Ok(Saved::Cancelled);
+    let mut export = Box::pin(
+        store
+            .export_with_opts(ExportOptions {
+                hash: file.hash,
+                target: temp.clone(),
+                mode: ExportMode::Copy,
+            })
+            .stream()
+            .await,
+    );
+    // Whether the store has made the hidden file. It says so with the first
+    // piece it copied, or by being done.
+    let mut made = false;
+    let copied = loop {
+        let item = tokio::select! {
+            item = export.next() => item,
+            _ = token.cancelled() => break None,
+        };
+        match item {
+            Some(ExportProgressItem::Size(_)) => {}
+            Some(ExportProgressItem::CopyProgress(_)) => made = true,
+            Some(ExportProgressItem::Done) => break Some(Ok(())),
+            Some(ExportProgressItem::Error(e)) => {
+                let (code, why) = crate::fail::reason_of(&e);
+                break Some(Err(Unsaved { code, why }));
+            }
+            None => break Some(Err("the app's storage stopped".into())),
         }
+    };
+    let Some(copied) = copied else {
+        // The store makes the folder and the hidden file in its own time, and
+        // stops at its next piece once nobody listens. Clearing up before it
+        // has made them would leave them there, and an empty "Photos" would
+        // push the next attempt to "Photos (1)".
+        let made = async {
+            while !made {
+                made = !matches!(export.next().await, Some(ExportProgressItem::Size(_)));
+            }
+        };
+        let _ = tokio::time::timeout(SETTLE, made).await;
+        // Dropping what it reports to is what stops the copy.
+        drop(export);
+        cleanup(&temp, &target);
+        remove_empty_folders(&target, dest);
+        note.stopped(&temp, dest);
+        // Once more, for a store that took longer than that, and for Windows,
+        // which can keep a folder for as long as a file that was in it is open.
+        let dest = dest.to_path_buf();
+        tokio::spawn(async move {
+            tokio::time::sleep(SWEEP_AFTER).await;
+            let _ = std::fs::remove_file(&temp);
+            remove_empty_folders(&temp, &dest);
+        });
+        return Ok(Saved::Cancelled);
     };
     if let Err(why) = copied {
         cleanup(&temp, &target);
@@ -862,7 +964,7 @@ pub(crate) async fn save(
             Ok(()) => break,
             Err(_) if attempt < 5 => {
                 attempt += 1;
-                tokio::time::sleep(std::time::Duration::from_millis(50 * attempt)).await;
+                tokio::time::sleep(Duration::from_millis(50 * attempt)).await;
             }
             Err(e) => {
                 cleanup(&temp, &target);
@@ -1222,6 +1324,28 @@ mod tests {
         );
     }
 
+    /// Nothing is there for the received files to mix with.
+    #[test]
+    fn a_folder_with_nothing_in_it_is_used() {
+        let dest = tempfile::tempdir().unwrap();
+        let photos = dest.path().join("Photos");
+        std::fs::create_dir_all(photos.join("trip")).unwrap();
+        std::fs::write(photos.join(temp_name("id", 0)), b"half of it").unwrap();
+        let files = || vec![wanted(0, "Photos/trip/a.jpg", b"a")];
+        assert_eq!(saved(&plan(dest.path(), files())), ["Photos/trip/a.jpg"]);
+
+        std::fs::write(photos.join("trip").join("mine.jpg"), b"mine").unwrap();
+        let taken = plan(dest.path(), files());
+        assert_eq!(saved(&taken), ["Photos (1)/trip/a.jpg"]);
+    }
+
+    /// The last sweep of a stopped save runs while the receive may already be
+    /// saving the same file again.
+    #[test]
+    fn two_saves_of_one_file_never_share_a_hidden_file() {
+        assert_ne!(temp_name("id", 0), temp_name("id", 0));
+    }
+
     #[test]
     fn an_earlier_copy_of_the_same_folder_is_completed_in_place() {
         let dest = tempfile::tempdir().unwrap();
@@ -1236,6 +1360,70 @@ mod tests {
         assert!(plan.files[0].present);
         assert!(!plan.files[1].present);
         assert!(plan.renamed.is_empty());
+    }
+
+    /// The files of a small folder in a real store, and where they are saved.
+    async fn stored(work: &Path) -> (FsStore, Vec<Hash>) {
+        let store = FsStore::load(work.join("blobs")).await.unwrap();
+        let mut hashes = Vec::new();
+        for n in 0..2u8 {
+            let data = vec![n; 3 * 1024 * 1024];
+            hashes.push(store.add_bytes(data).await.unwrap().hash);
+        }
+        (store, hashes)
+    }
+
+    fn pics(dest: &Path, hashes: &[Hash]) -> Plan {
+        let files = hashes.iter().enumerate().map(|(index, hash)| Wanted {
+            index,
+            name: format!("pics/{index}.bin"),
+            hash: *hash,
+            size: 3 * 1024 * 1024,
+        });
+        plan(dest, files.collect())
+    }
+
+    /// Stopping a receive just as a file starts to be copied: the store may
+    /// make the folder again after it was cleaned up. The next attempt must
+    /// still find the name free, and nothing may stay behind.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_save_stopped_as_it_starts_does_not_cost_the_name() {
+        let work = tempfile::tempdir().unwrap();
+        let (store, hashes) = stored(work.path()).await;
+        let notes = work.path().join(NOTES_DIR);
+        let mut stopped = 0;
+        const ROUNDS: u32 = 200;
+        for round in 0..ROUNDS {
+            let dest = work.path().join(format!("inbox-{round}"));
+            let mut note = SaveNote::start(&notes, "id");
+            let token = CancellationToken::new();
+            let first = &pics(&dest, &hashes).files[0];
+            let (stop, begun) = (token.clone(), dest.join("pics").join("0.bin"));
+            let stopper = std::thread::spawn(move || {
+                while !begun.exists() {}
+                let at = std::time::Instant::now();
+                while at.elapsed() < Duration::from_micros(2) * (round % 100) {}
+                stop.cancel();
+            });
+            let saved = save(&store, &dest, first, "id", &mut note, &token, false).await;
+            stopper.join().unwrap();
+            stopped += usize::from(matches!(saved.unwrap(), Saved::Cancelled));
+            for _ in 0..4 {
+                let next = pics(&dest, &hashes);
+                assert!(next.renamed.is_empty(), "round {round}: {:?}", next.renamed);
+                tokio::time::sleep(Duration::from_micros(500)).await;
+            }
+        }
+        assert!(stopped > 0, "no save was stopped");
+        tokio::time::sleep(SWEEP_AFTER + Duration::from_millis(500)).await;
+        for round in 0..ROUNDS {
+            let folder = work.path().join(format!("inbox-{round}")).join("pics");
+            let Ok(entries) = std::fs::read_dir(&folder) else {
+                continue;
+            };
+            let left: Vec<_> = entries.map(|e| e.unwrap().file_name()).collect();
+            assert_eq!(left, ["0.bin"], "round {round}");
+        }
     }
 
     /// Leave on disk what a save has there half way, note included.

@@ -5,6 +5,7 @@
 //! appear here — only `irohcore`'s stable API.
 
 mod activity;
+mod clipboard;
 mod settings;
 mod snippets;
 mod space;
@@ -210,6 +211,52 @@ fn write_text_file(text: String, state: State<'_, AppState>) -> Result<String, S
     }
     let path = state.snippets.write(&text)?;
     Ok(path.to_string_lossy().into_owned())
+}
+
+/// Files or a picture on the clipboard, as paths for `start_send`. The window
+/// asks when something is pasted into it that is not text. Empty when there is
+/// nothing to send.
+#[tauri::command]
+async fn paste_files(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    let snippets = state.snippets.clone();
+    // A large screenshot takes a moment to compress.
+    tauri::async_runtime::spawn_blocking(move || {
+        let paths = match clipboard::read() {
+            Some(clipboard::Pasted::Files(files)) => files,
+            Some(clipboard::Pasted::Png(png)) => vec![snippets.write_png(&png)?],
+            None => Vec::new(),
+        };
+        Ok(paths
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// What [`find_code`] found: a clean code, or that one was there but its end
+/// is missing.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Found {
+    code: Option<String>,
+    cut_off: bool,
+}
+
+/// Look for a transfer code in pasted text: a whole chat message will do.
+#[tauri::command]
+fn find_code(text: String) -> Found {
+    match irohcore::find_code(&text) {
+        irohcore::FoundCode::Code(code) => Found {
+            code: Some(code),
+            cut_off: false,
+        },
+        other => Found {
+            code: None,
+            cut_off: other == irohcore::FoundCode::CutOff,
+        },
+    }
 }
 
 /* -------------------------------- window ------------------------------- */
@@ -1555,6 +1602,8 @@ pub fn run() {
             trust_remember,
             trust_forget,
             write_text_file,
+            paste_files,
+            find_code,
             show_main,
             hide_tray_window,
             set_tray_state,
@@ -1730,6 +1779,7 @@ mod tests {
                 "hide_tray_window",
                 "list_transfers",
                 "my_endpoint_id",
+                "paste_files",
                 "show_main"
             ],
             "the tray panel's commands"

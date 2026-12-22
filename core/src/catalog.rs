@@ -40,6 +40,11 @@ pub struct TransferRecord {
     pub hash: String,
     /// Destination directory for receives.
     pub dest: Option<String>,
+    /// Receive only: the file or folder in `dest` that everything was saved
+    /// as, which is not `name` when that was taken. `None` until it is done,
+    /// when several lie side by side, and on records from before this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_as: Option<String>,
     /// Source path for sends (lets a send be re-shared from history). Set only
     /// when one file or folder was sent; see `sources` for a send of several.
     #[serde(default)]
@@ -170,6 +175,14 @@ impl Catalog {
             rec.updated_at = now_secs();
             self.save();
         }
+    }
+
+    /// Mark a receive as done, saved in its folder as `saved_as`.
+    pub fn set_received(&mut self, id: TransferId, total: u64, saved_as: Option<String>) {
+        if let Some(rec) = self.entries.get_mut(&id.to_string()) {
+            rec.saved_as = saved_as;
+        }
+        self.set_status(id, Status::Done, Some(total));
     }
 
     /// Forget the unfinished receives that the receive `id` takes over: the
@@ -304,6 +317,7 @@ impl Catalog {
             ticket,
             hash,
             dest,
+            saved_as: None,
             source,
             sources: Vec::new(),
             file_count,

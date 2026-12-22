@@ -207,7 +207,11 @@ async fn resumed_progress_starts_from_what_is_already_there() {
                 assert_eq!(t, total);
                 offsets.push(offset);
             }
-            Progress::Done { .. } => break,
+            Progress::Done { stats, .. } => {
+                assert_eq!((stats.bytes, stats.already), (total, offsets[0]));
+                assert_eq!(stats.saved_as.as_deref(), Some("big.bin"));
+                break;
+            }
             Progress::Error { message, .. } => panic!("resume error: {message}"),
             _ => {}
         }
@@ -220,6 +224,22 @@ async fn resumed_progress_starts_from_what_is_already_there() {
     assert!(offsets.iter().all(|&o| o <= total), "{offsets:?}");
     assert_eq!(offsets.last(), Some(&total));
     assert!(std::fs::read(out.join("big.bin")).unwrap() == payload);
+
+    // The sender knows that it only sent the rest.
+    let sent = loop {
+        match ss.next().await.expect("the send reports the delivery") {
+            Progress::Done { stats, .. } => break stats,
+            Progress::Error { message, .. } => panic!("send error: {message}"),
+            _ => {}
+        }
+    };
+    assert_eq!(sent.bytes, total);
+    assert!(
+        sent.already.abs_diff(offsets[0]) < 1024 * 1024,
+        "the sender says {} was there, the receiver {}",
+        sent.already,
+        offsets[0]
+    );
 }
 
 /// The finished receive reports what was previewed (the files' bytes, not the

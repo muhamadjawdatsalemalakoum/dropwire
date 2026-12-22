@@ -1,8 +1,9 @@
 //! Receiving: parse a ticket, resume/download, export to disk.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Context};
@@ -343,6 +344,7 @@ impl Core {
                 token,
                 control,
                 started: Instant::now(),
+                already: OnceLock::new(),
             };
             let ended = match receive_until_settled(&run).await {
                 Ok(ended) => ended,
@@ -490,6 +492,8 @@ struct Run {
     /// The summary's duration covers the whole receive: connecting,
     /// downloading, any reconnecting, and saving.
     started: Instant,
+    /// The bytes that were here before the first connection of this run.
+    already: OnceLock<u64>,
 }
 
 /// Run a receive to its end, getting a lost connection back as often as needed.
@@ -773,6 +777,9 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
             .min(total)
     };
     let route_now = || u8_route(route_state.load(std::sync::atomic::Ordering::Relaxed));
+    let _ = run
+        .already
+        .set(if local.is_complete() { total } else { shown(0) });
     if !local.is_complete() {
         let get = store.remote().execute_get(conn, local.missing());
         let mut stream = get.stream();
@@ -877,6 +884,8 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
     // save what can be saved, then report exactly what could not.
     let mut failed = plan.failed;
     let mut renamed = plan.renamed;
+    // The names at the top of the folder that everything was saved under.
+    let mut roots: HashSet<String> = plan.files.iter().map(|f| f.segs[0].clone()).collect();
     let mut stopped = false;
     for file in plan.files.iter().filter(|f| !f.present) {
         if token.is_cancelled() {
@@ -887,6 +896,10 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
         match export::save(store, &dest, file, &transfer, &mut note, token, verify).await {
             Ok(export::Saved::Written { renamed: late }) => {
                 if let Some(late) = late {
+                    if file.segs.len() == 1 {
+                        roots.remove(&file.segs[0]);
+                        roots.insert(late.saved_as.clone());
+                    }
                     if renamed.len() < export::MAX_RENAMED_REPORTED {
                         renamed.push(late);
                     }
@@ -908,14 +921,18 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
         return Err(fail::Stopped::new(export::failure_code(&failed), message).into());
     }
 
+    let mut roots = roots.into_iter();
+    let saved_as = roots.next().filter(|_| roots.next().is_none());
     let stats = TransferStats {
         bytes: total,
+        already: run.already.get().copied().unwrap_or(0),
+        saved_as: saved_as.clone(),
         seconds: run.started.elapsed().as_secs_f64(),
         renamed,
     };
     let released = {
         let mut cat = core.inner.catalog.lock().await;
-        cat.set_status(id, Status::Done, Some(total));
+        cat.set_received(id, total, saved_as);
         store::releasable(cat.records(), id, &hash.to_string(), wanted.is_none())
     };
     for finished in released {
