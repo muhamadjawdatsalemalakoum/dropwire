@@ -175,31 +175,41 @@ impl Activity {
         self.show(app);
     }
 
+    /// Show the summary if it changed. Events of several transfers arrive on
+    /// several threads, so `shown` is held from working the summary out until
+    /// its effects are queued: an older one must never undo a newer one, or the
+    /// computer could sleep in the middle of a transfer.
     fn show(&self, app: &AppHandle) {
+        let mut shown = lock(&self.shown);
         let now = self.summary();
-        {
-            let mut shown = lock(&self.shown);
-            if *shown == now {
-                return;
-            }
-            *shown = now;
+        if *shown == now {
+            return;
         }
+        *shown = now;
         self.awake.set(now.running > 0);
-        if let Some(tray) = app.tray_by_id("dropwire") {
-            let _ = tray.set_tooltip(Some(tooltip(now)));
-        }
-        if let Some(w) = app.get_webview_window("main") {
-            let status = match now {
-                Summary { running: 0, .. } => ProgressBarStatus::None,
-                Summary { stalled: true, .. } => ProgressBarStatus::Paused,
-                Summary { percent: None, .. } => ProgressBarStatus::Indeterminate,
-                _ => ProgressBarStatus::Normal,
-            };
-            let _ = w.set_progress_bar(ProgressBarState {
-                status: Some(status),
-                progress: Some(u64::from(now.percent.unwrap_or(0))),
-            });
-        }
+        // Queued on the main thread, in this order. Setting them from here would
+        // wait for that thread, which may be waiting for `shown`.
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || display(&handle, now));
+    }
+}
+
+/// The tray tooltip and the progress on the taskbar or dock icon.
+fn display(app: &AppHandle, now: Summary) {
+    if let Some(tray) = app.tray_by_id("dropwire") {
+        let _ = tray.set_tooltip(Some(tooltip(now)));
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let status = match now {
+            Summary { running: 0, .. } => ProgressBarStatus::None,
+            Summary { stalled: true, .. } => ProgressBarStatus::Paused,
+            Summary { percent: None, .. } => ProgressBarStatus::Indeterminate,
+            _ => ProgressBarStatus::Normal,
+        };
+        let _ = w.set_progress_bar(ProgressBarState {
+            status: Some(status),
+            progress: Some(u64::from(now.percent.unwrap_or(0))),
+        });
     }
 }
 

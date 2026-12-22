@@ -39,3 +39,7 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
 # Holds off sleep while a transfer runs.
 keepawake = "0.6"
+
+# Asks what file system a folder is on.
+[target.'cfg(target_os = "macos")'.dependencies]
+rustix = { version = "1", features = ["fs"] }

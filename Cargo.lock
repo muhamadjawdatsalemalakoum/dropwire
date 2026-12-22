@@ -1558,6 +1558,7 @@ dependencies = [
  "irohcore",
  "keepawake",
  "qrcode",
+ "rustix",
  "serde",
  "serde_json",
  "tauri",

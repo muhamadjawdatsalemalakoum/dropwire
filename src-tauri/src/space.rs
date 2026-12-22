@@ -91,8 +91,23 @@ pub fn check(store: &Path, dest: &Path, bytes: u64) -> Option<Space> {
         store_free,
         dest_free,
         same_disk(store, dest),
-        cfg!(target_os = "macos"),
+        clones(dest),
     ))
+}
+
+/// Whether a copy on this volume shares its blocks with the original. Only said
+/// of APFS: a Mac can also save to an exFAT or network volume, which cannot.
+#[cfg(target_os = "macos")]
+fn clones(path: &Path) -> bool {
+    rustix::fs::statfs(path).is_ok_and(|fs| {
+        let name = fs.f_fstypename.iter().map(|c| c.to_ne_bytes()[0]);
+        name.take_while(|b| *b != 0).eq(*b"apfs")
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn clones(_: &Path) -> bool {
+    false
 }
 
 #[cfg(test)]
