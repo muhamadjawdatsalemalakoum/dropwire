@@ -16,15 +16,23 @@ class Meter {
     const s = this.samples;
     const last = s[s.length - 1];
     if (last && offset < last[1]) s.length = 0; // started over
-    if (last && t - last[0] < .02) last[1] = offset; else s.push([t, offset]);
+    if (last && t - last[0] < .02) last[1] = offset; else s.push([t, offset, last && this.stalled(t - last[0])]);
     while (s.length > 2 && t - s[1][0] > 12) s.shift();
   }
-  /** Bytes a second over the last `span` seconds. It falls when nothing comes. */
+  /** Whether nothing came for a while: the other computer slept, say. On a slow
+      line that is how far apart the events always are. */
+  stalled(gap) {
+    const [a, b] = this.samples.slice(-2);
+    return gap > 2 && !(b && gap < 4 * (b[0] - a[0]));
+  }
+  /** Bytes a second over the last `span` seconds. It falls when nothing comes,
+      and what comes after a stall is not averaged with it: the line would show
+      a whole stretch as slow that was as fast as the rest. */
   rate(span = 2, t = now()) {
     const s = this.samples;
     if (s.length < 2) return 0;
     let first = s.length - 2;
-    while (first > 0 && t - s[first][0] < span) first--;
+    while (first > 0 && t - s[first][0] < span && !s[first][2]) first--;
     const last = s[s.length - 1];
     // Events come about twelve times a second. Longer than half a second
     // without one means that the line is quiet, and the clock keeps counting.
@@ -162,7 +170,9 @@ class Wire {
     const x = this.shown * WIRE_W;
     const y = (v) => (WIRE_H - v).toFixed(1);
     const points = [[0, 0]];
-    if (this.start > 0) points.push([Math.min(this.start, this.shown) * WIRE_W, 0]);
+    // Flat up to where this part began: no speed is known before it.
+    const begun = Math.min(this.start, this.shown) * WIRE_W;
+    if (begun > 0) points.push([begun * .99, 0], [begun, 0]);
     let lastHeight = 0;
     for (let i = Math.floor(this.start * WIRE_COLUMNS); i < WIRE_COLUMNS; i++) {
       const cx = (i + .5) / WIRE_COLUMNS * WIRE_W;

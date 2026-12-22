@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Context};
@@ -344,6 +344,7 @@ impl Core {
                 token,
                 control,
                 started: Instant::now(),
+                already: OnceLock::new(),
             };
             let ended = match receive_until_settled(&run).await {
                 Ok(ended) => ended,
@@ -491,6 +492,8 @@ struct Run {
     /// The summary's duration covers the whole receive: connecting,
     /// downloading, any reconnecting, and saving.
     started: Instant,
+    /// The bytes that were here before the first connection of this run.
+    already: OnceLock<u64>,
 }
 
 /// Run a receive to its end, getting a lost connection back as often as needed.
@@ -774,6 +777,9 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
             .min(total)
     };
     let route_now = || u8_route(route_state.load(std::sync::atomic::Ordering::Relaxed));
+    let _ = run
+        .already
+        .set(if local.is_complete() { total } else { shown(0) });
     if !local.is_complete() {
         let get = store.remote().execute_get(conn, local.missing());
         let mut stream = get.stream();
@@ -915,15 +921,17 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
         return Err(fail::Stopped::new(export::failure_code(&failed), message).into());
     }
 
+    let mut roots = roots.into_iter();
+    let saved_as = roots.next().filter(|_| roots.next().is_none());
     let stats = TransferStats {
         bytes: total,
+        already: run.already.get().copied().unwrap_or(0),
+        saved_as: saved_as.clone(),
         seconds: run.started.elapsed().as_secs_f64(),
         renamed,
     };
     let released = {
         let mut cat = core.inner.catalog.lock().await;
-        let mut roots = roots.into_iter();
-        let saved_as = roots.next().filter(|_| roots.next().is_none());
         cat.set_received(id, total, saved_as);
         store::releasable(cat.records(), id, &hash.to_string(), wanted.is_none())
     };

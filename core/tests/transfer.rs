@@ -207,7 +207,11 @@ async fn resumed_progress_starts_from_what_is_already_there() {
                 assert_eq!(t, total);
                 offsets.push(offset);
             }
-            Progress::Done { .. } => break,
+            Progress::Done { stats, .. } => {
+                assert_eq!((stats.bytes, stats.already), (total, offsets[0]));
+                assert_eq!(stats.saved_as.as_deref(), Some("big.bin"));
+                break;
+            }
             Progress::Error { message, .. } => panic!("resume error: {message}"),
             _ => {}
         }

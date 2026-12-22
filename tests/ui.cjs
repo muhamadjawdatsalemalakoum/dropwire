@@ -411,9 +411,10 @@ const tests = {
     await t.says(card + ' .js-status', /disk is full/);
     await t.click(card + ' button:text("Change folder")');
     assert.equal((await t.calls('start_receive')).at(-1).dest, '/media/drive');
-    await emit({ kind: 'done', stats: { bytes: 400e6, seconds: 8, renamed: [{ name: 'a.txt', savedAs: 'a (1).txt' }] } });
+    await emit({ kind: 'done', stats: { bytes: 400e6, seconds: 8, already: 120e6, savedAs: 'a (1).txt', renamed: [{ name: 'a.txt', savedAs: 'a (1).txt' }] } });
     await t.says(card + ' .js-pct', /Received/);
-    await t.says(card + ' .js-rate', /381 MB in 8\.0 s/);
+    await t.says(card + ' .js-rate', /381 MB, the last 267 MB in 8\.0 s/);
+    await t.says(card + ' .js-left', /33 MB\/s on average/);
     await t.click(card + ' button:text("Show in folder")');
     assert.equal((await t.calls('reveal_path')).at(-1).path, '/media/drive/a (1).txt', 'under the name it was given');
     // Activity too: the file of that name may be another one.
@@ -429,7 +430,7 @@ const tests = {
     await t.close();
   },
 
-  async 'cancelling: while it starts again, and the last one'(browser) {
+  async 'pace and endings: a stall, cancelling, the last one'(browser) {
     const t = await open(browser);
     const card = '#send-list .xfer';
     await t.click('#pick-file');
@@ -446,6 +447,16 @@ const tests = {
     await t.run(() => stub.go());
     await t.page.waitForSelector(card, { state: 'detached' });
     assert.deepEqual((await t.calls('cancel_transfer')).map((a) => a.id), ['tx2']);
+
+    // A stall is one dip, and what comes after it is as fast as it was. On a
+    // slow line, where the events are always this far apart, nothing is a stall.
+    const pace = await t.run(() => {
+      const feed = (steps) => { const m = new Meter(); let time = 0, at = 0; return steps.map(([dt, bytes]) => { m.push(at += bytes, time += dt); return m.rate(1, time); }); };
+      const fast = Array(40).fill([.08, 8e6]);
+      return { stall: feed([...fast, [25, 8e6], [.08, 8e6], [.08, 8e6]]).slice(-3), slow: feed(Array(9).fill([3, 16e3]).concat([[4, 16e3], [2, 16e3]])).slice(-4) };
+    });
+    assert(pace.stall[0] < 1e6 && pace.stall[1] > 99e6 && pace.stall[2] > 99e6, JSON.stringify(pace));
+    assert(pace.slow.every((v) => v > 3.9e3 && v < 8.1e3), JSON.stringify(pace));
 
     // Nothing keeps running once the last transfer is gone.
     await t.click('#pick-file');

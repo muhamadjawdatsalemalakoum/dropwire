@@ -632,11 +632,13 @@ class Transfer {
       }
       case 'paused': return { big, now: 'Paused', amount };
       case 'done': {
-        const { bytes = this.total, seconds = 0 } = this.stats || {};
+        const { bytes = this.total, seconds = 0, already = 0 } = this.stats || {};
+        // The time is that of what came now. The rest was here before.
+        const came = bytes - already, resumed = already > bytes * .01;
         return {
           big: this.dir === 'send' ? 'Sent' : 'Received',
-          now: seconds > 0 ? `${fmtBytes(bytes)} in ${fmtDuration(seconds)}` : fmtBytes(bytes),
-          next: seconds >= 1 && bytes > 1e6 ? `${fmtRate(bytes / seconds)} on average` : '',
+          now: !seconds || !came ? fmtBytes(bytes) : `${resumed ? `${fmtBytes(bytes)}, the last ${fmtBytes(came)}` : fmtBytes(bytes)} in ${fmtDuration(seconds)}`,
+          next: resumed && !came ? 'It was already on this computer' : seconds >= 1 && came > 1e6 ? `${fmtRate(came / seconds)} on average` : '',
         };
       }
       case 'failed': return this.offset ? { big: `Stopped at ${this.percent}%`, amount } : { big: this.dir === 'send' ? 'Not sent' : 'Not received' };
@@ -894,10 +896,9 @@ $$('[data-send-text]').forEach((b) => b.addEventListener('click', () => openText
 
 /* =============================== RECEIVE ================================= */
 class Receive extends Transfer {
-  /** `root`: the one file or folder it holds, when there is just one. */
-  constructor({ id = null, name, ticket, dest, selected = null, files = 0, total = 0, root = null, peer = null }) {
+  constructor({ id = null, name, ticket, dest, selected = null, files = 0, total = 0, peer = null }) {
     super('recv', name, '#recv-list');
-    Object.assign(this, { recordId: id, ticket, dest, selected, files, total, root, peer });
+    Object.assign(this, { recordId: id, ticket, dest, selected, files, total, peer });
     this.nameEnds();
     this.sayWhere();
   }
@@ -923,7 +924,7 @@ class Receive extends Transfer {
       case 'live': return [pause, cancel];
       case 'reconnecting': return [{ label: 'Try now', cls: 'btn-ghost', onClick: () => this.tryNow() }, pause, cancel];
       case 'paused': return [{ label: 'Resume', cls: 'btn', onClick: () => this.begin() }, close];
-      case 'done': return [{ label: this.root ? 'Show in folder' : 'Open folder', cls: 'btn', onClick: () => reveal(this.root && joinPath(this.dest, this.root), this.dest) }, close];
+      case 'done': return [{ label: this.savedAs ? 'Show in folder' : 'Open folder', cls: 'btn', onClick: () => this.reveal() }, close];
       case 'failed': return [
         ...(['destination', 'permissionDenied', 'diskFull'].includes(this.failure?.kind) && this.ticket ? [{ label: 'Change folder…', cls: 'btn-ghost', onClick: () => this.moveTo() }] : []),
         { label: this.offset ? 'Resume' : 'Try again', cls: 'btn-ghost', onClick: () => this.begin() }, close];
@@ -966,21 +967,21 @@ class Receive extends Transfer {
         break;
       case 'done': {
         const renamed = m.stats?.renamed || [];
-        const root = renamed.find((r) => r.name === this.root);
-        if (root) this.root = root.savedAs;
+        this.savedAs = m.stats?.savedAs;
         this.finish(m.stats);
         this.to('done', this.drops ? `The connection was lost ${this.drops === 1 ? 'once' : `${this.drops} times`} on the way. Every byte was checked.` : '');
         this.describe(this.files && plural(this.files, 'file'), this.dest && `Saved to ${fmtPath(this.dest)}`);
         if (renamed.length) this.listRenamed(renamed);
         if (this.peer) rememberDevice(this.peer);
         notify({ title: `Received ${this.name}`, sub: `${fmtBytes(m.stats?.bytes)} · ${fmtPath(this.dest, 34)}`, panel: 'receive',
-          action: { label: 'Show', onClick: () => reveal(this.root && joinPath(this.dest, this.root), this.dest) } });
+          action: { label: 'Show', onClick: () => this.reveal() } });
         break;
       }
       case 'error': this.fail(m.code, m.message); break;
       case 'cancelled': this.ended = true; liveDrop(this.id); this.remove(); break;
     }
   }
+  reveal() { reveal(this.savedAs && joinPath(this.dest, this.savedAs), this.dest); }
   fail(kind, message, early) { super.fail(kind, receiveErrorText({ kind, message }), early); }
   /** Nothing on disk is ever replaced, so a taken name gets a new one. */
   listRenamed(renamed) {
@@ -1260,7 +1261,7 @@ $('#preview-decline').addEventListener('click', declinePreview);
 $('#preview-accept').addEventListener('click', () => {
   if (!preview) return;
   if (!preview.files) { const { ticket, dest, peer } = preview; closePreview(); openPreview(ticket, dest, peer); return; }
-  const { files, selected, count, bytes, ticket, dest, peer, root } = preview;
+  const { files, selected, count, bytes, ticket, dest, peer } = preview;
   if (!count) return;
   let indices = null, name = preview.name;
   if (count < files.length) {
@@ -1270,8 +1271,7 @@ $('#preview-accept').addEventListener('click', () => {
   }
   closePreview();
   showPanel('receive');
-  new Receive({ name, ticket, dest, selected: indices, files: count, total: bytes, peer,
-    root: root || (count === 1 ? files[selected.indexOf(1)].name.split('/', 1)[0] : null) }).begin();
+  new Receive({ name, ticket, dest, selected: indices, files: count, total: bytes, peer }).begin();
 });
 
 /* ============================== ACTIVITY ================================= */

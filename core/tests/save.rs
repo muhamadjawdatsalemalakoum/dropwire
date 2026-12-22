@@ -135,6 +135,7 @@ async fn a_file_with_a_taken_name_is_saved_beside_it() {
             saved_as: "hello (1).bin".into()
         }]
     );
+    assert_eq!(second.saved_as.as_deref(), Some("hello (1).bin"));
     assert_no_leftovers(&out);
 
     // History knows which of the two each receive is.
