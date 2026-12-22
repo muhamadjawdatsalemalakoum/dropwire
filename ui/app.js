@@ -529,6 +529,8 @@ class Transfer {
   async stream(start) {
     const no = ++this.streamNo;
     this.ended = this.cancelAsked = false;
+    // Until the new one has a name, Cancel must not reach for the old one.
+    this.id = null;
     const channel = makeChannel();
     channel.onmessage = (m) => {
       if (no !== this.streamNo || this.removed) return;
@@ -542,6 +544,7 @@ class Transfer {
       if (this.cancelAsked) await this.cancel();
     } catch (e) {
       if (no !== this.streamNo) return;
+      if (this.cancelAsked) { this.remove(); return; }
       this.fail(e?.kind, errorText(e) || 'Could not start the transfer. Try again.', true);
     }
   }
@@ -702,6 +705,7 @@ class Transfer {
     if (this.removed) return;
     this.removed = this.ended = true;
     cards.delete(this);
+    syncTicker();
     const focused = this.el.contains(document.activeElement);
     const gone = () => {
       this.el.remove();
@@ -1372,9 +1376,9 @@ function historyActions(t) {
   // only what is missing is downloaded.
   if (!isSend(t) && unfinished(t) && t.ticket && t.dest) actions.push({ label: 'Resume', cls: 'btn-ghost', onClick: () => resumeFromHistory(t) });
   if (isSend(t) && sources.length) actions.push({ label: t.status === 'done' ? 'Send again' : 'Try again', cls: 'btn-ghost', onClick: () => startSend(sources) });
+  // The name it was sent with may be that of a file that was there before.
   if (!isSend(t) && t.status === 'done' && t.dest) {
-    const single = t.name && !/^\d+ (files|items)$/.test(t.name);
-    actions.push({ label: 'Show in folder', cls: 'btn-ghost', onClick: () => reveal(single && joinPath(t.dest, t.name), t.dest) });
+    actions.push({ label: t.saved_as ? 'Show in folder' : 'Open folder', cls: 'btn-ghost', onClick: () => reveal(t.saved_as && joinPath(t.dest, t.saved_as), t.dest) });
   }
   return actions;
 }

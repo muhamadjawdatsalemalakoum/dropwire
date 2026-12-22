@@ -416,6 +416,47 @@ const tests = {
     await t.says(card + ' .js-rate', /381 MB in 8\.0 s/);
     await t.click(card + ' button:text("Show in folder")');
     assert.equal((await t.calls('reveal_path')).at(-1).path, '/media/drive/a (1).txt', 'under the name it was given');
+    // Activity too: the file of that name may be another one.
+    await t.run(() => { stub.handlers.list_transfers = () => ['a (1).txt', undefined].map((saved_as, i) => ({
+      id: 'old' + i, direction: 'receive', name: 'a.txt', saved_as, total_bytes: 4096, transferred: 4096, file_count: 1, status: 'done',
+      ticket: 'blobold', dest: '/home/user/Music', created_at: 1.7e9 - i,
+    })); });
+    await t.click('#tab-activity');
+    await t.click('#history-list button:text("Show in folder")');
+    assert.equal((await t.calls('reveal_path')).at(-1).path, '/home/user/Music/a (1).txt');
+    await t.click('#history-list button:text("Open folder")');
+    assert.equal((await t.calls('reveal_path')).at(-1).path, '/home/user/Music', 'not known, so not guessed');
+    await t.close();
+  },
+
+  async 'cancelling: while it starts again, and the last one'(browser) {
+    const t = await open(browser);
+    const card = '#send-list .xfer';
+    await t.click('#pick-file');
+    await t.page.waitForFunction(() => stub.sends.tx1);
+    await t.run(() => stub.sends.tx1({ kind: 'error', code: 'other', message: 'It broke.' }));
+    // The next attempt has no name yet. Cancel is for that one, not the last.
+    await t.run(() => {
+      const start = stub.handlers.start_send;
+      stub.handlers.start_send = async (args) => { await new Promise((go) => { stub.go = go; }); return start(args); };
+    });
+    await t.click(card + ' button:text("Try again")');
+    await t.click(card + ' .js-cancel');
+    assert.deepEqual(await t.calls('cancel_transfer'), []);
+    await t.run(() => stub.go());
+    await t.page.waitForSelector(card, { state: 'detached' });
+    assert.deepEqual((await t.calls('cancel_transfer')).map((a) => a.id), ['tx2']);
+
+    // Nothing keeps running once the last transfer is gone.
+    await t.click('#pick-file');
+    await t.page.waitForFunction(() => stub.go);
+    await t.run(() => stub.go());
+    await t.page.waitForFunction(() => stub.sends.tx3);
+    await t.run(() => stub.sends.tx3({ kind: 'transferring', total: 100, offset: 10, route: 'direct' }));
+    assert(await t.run(() => ticker !== null));
+    await t.run(() => stub.sends.tx3({ kind: 'cancelled' }));
+    await t.page.waitForSelector(card, { state: 'detached' });
+    assert.equal(await t.run(() => ticker), null);
     await t.close();
   },
 

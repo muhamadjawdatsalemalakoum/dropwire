@@ -1,5 +1,6 @@
 //! Receiving: parse a ticket, resume/download, export to disk.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
@@ -877,6 +878,8 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
     // save what can be saved, then report exactly what could not.
     let mut failed = plan.failed;
     let mut renamed = plan.renamed;
+    // The names at the top of the folder that everything was saved under.
+    let mut roots: HashSet<String> = plan.files.iter().map(|f| f.segs[0].clone()).collect();
     let mut stopped = false;
     for file in plan.files.iter().filter(|f| !f.present) {
         if token.is_cancelled() {
@@ -887,6 +890,10 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
         match export::save(store, &dest, file, &transfer, &mut note, token, verify).await {
             Ok(export::Saved::Written { renamed: late }) => {
                 if let Some(late) = late {
+                    if file.segs.len() == 1 {
+                        roots.remove(&file.segs[0]);
+                        roots.insert(late.saved_as.clone());
+                    }
                     if renamed.len() < export::MAX_RENAMED_REPORTED {
                         renamed.push(late);
                     }
@@ -915,7 +922,9 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
     };
     let released = {
         let mut cat = core.inner.catalog.lock().await;
-        cat.set_status(id, Status::Done, Some(total));
+        let mut roots = roots.into_iter();
+        let saved_as = roots.next().filter(|_| roots.next().is_none());
+        cat.set_received(id, total, saved_as);
         store::releasable(cat.records(), id, &hash.to_string(), wanted.is_none())
     };
     for finished in released {
