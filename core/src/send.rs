@@ -69,6 +69,9 @@ impl Core {
     }
 }
 
+/// How often the card hears how far preparing a send has come.
+const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+
 async fn run_send(
     core: Core,
     id: TransferId,
@@ -128,6 +131,10 @@ async fn run_send(
     let mut imported = 0u64;
     // Numbers on the card from the start, not a bare "Preparing...".
     let _ = tx.send(Progress::Importing { id, done: 0, total }).await;
+    let count = files.len();
+    // One update per file would be thousands a second in a folder of small ones,
+    // each of them drawn by the app. As often as within a large file is enough.
+    let mut last = Instant::now();
     for (name, p) in files {
         // Taken before hashing, so an edit made while hashing shows up too.
         let modified = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
@@ -145,13 +152,16 @@ async fn run_send(
             modified,
         });
         imported += len;
-        let _ = tx
-            .send(Progress::Importing {
-                id,
-                done: imported,
-                total,
-            })
-            .await;
+        if last.elapsed() >= PROGRESS_EVERY || sent.len() == count {
+            last = Instant::now();
+            let _ = tx
+                .send(Progress::Importing {
+                    id,
+                    done: imported,
+                    total,
+                })
+                .await;
+        }
     }
 
     // What was actually imported, in case a file changed size since the listing.
@@ -418,7 +428,7 @@ async fn import_file(
             Some(AddProgressItem::Size(n)) => size = Some(n),
             // By reference there is no copy: hashing is the whole import.
             Some(AddProgressItem::OutboardProgress(offset)) => {
-                if last.elapsed() >= Duration::from_millis(100) {
+                if last.elapsed() >= PROGRESS_EVERY {
                     last = Instant::now();
                     let _ = tx.try_send(Progress::Importing {
                         id,
