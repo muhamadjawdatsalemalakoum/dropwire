@@ -61,7 +61,8 @@ rustix = { version = "1", features = ["fs"] }
 
 [dev-dependencies]
 tempfile = "3"
-tokio = { workspace = true }
+# `test-util` lets a test of a long wait run on a clock of its own.
+tokio = { workspace = true, features = ["test-util"] }
 tokio-stream = { workspace = true }
 # `test-utils` gives the integration tests `iroh::test_utils::run_relay_server`
 # (an in-process relay). Dev-only: the shipped binary never sees this feature.

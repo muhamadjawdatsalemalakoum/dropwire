@@ -75,11 +75,15 @@ pub(crate) const MAX_FILES: usize = 100_000;
 /// per file, so even a full 100 000-file transfer stays well under this.
 pub(crate) const MAX_META_BYTES: u64 = 16 * 1024 * 1024;
 
-/// How long the sender gets to answer a request for the file list (hash list,
-/// sizes, names) once connected. A sender that accepts the connection and then
-/// never answers would otherwise hold a preview, or a receive that cannot yet
-/// be cancelled, open forever: keep-alives stop the connection timing out.
-const METADATA_TIMEOUT: Duration = Duration::from_secs(45);
+/// How long the sender may send nothing at all while the file list (hash list,
+/// sizes, names) is being fetched. A sender that accepts the connection and then
+/// never answers would otherwise hold a preview or a receive open forever:
+/// keep-alives stop the connection timing out.
+///
+/// Not a limit on the whole fetch. Reading the sizes moves about a kilobyte per
+/// file, so a folder of tens of thousands of files takes minutes on a slow line,
+/// and always failed there while this was one.
+const METADATA_STALL: Duration = Duration::from_secs(45);
 
 /// Said when the sender connected but stopped answering.
 const STALLED: &str =
@@ -93,18 +97,49 @@ const MAX_HASH_SEQ_BYTES: u64 = (MAX_FILES as u64 + 1) * 32;
 const TOO_LARGE: &str = "This transfer is too large to open: it lists more than 100000 files, \
      or its list of names is bigger than 16 MB.";
 
+/// Run `fetch`, giving up once `received` (anything that grows as data comes in)
+/// has not changed for `limit`.
+async fn unless_stalled<T>(
+    limit: Duration,
+    received: impl Fn() -> u64,
+    fetch: impl std::future::Future<Output = T>,
+) -> Result<T> {
+    tokio::pin!(fetch);
+    let mut seen = received();
+    let mut changed = tokio::time::Instant::now();
+    loop {
+        tokio::select! {
+            done = &mut fetch => return Ok(done),
+            _ = tokio::time::sleep(limit / 8) => {}
+        }
+        let now = received();
+        if now != seen {
+            (seen, changed) = (now, tokio::time::Instant::now());
+        } else if changed.elapsed() >= limit {
+            return Err(CoreError::Unreachable(STALLED.into()));
+        }
+    }
+}
+
+/// How much the other side has sent on `conn`, not counting what only keeps the
+/// connection open.
+fn received_on(conn: &iroh::endpoint::Connection) -> impl Fn() -> u64 {
+    let conn = conn.clone();
+    move || conn.stats().frame_rx.stream
+}
+
 /// Fetch the collection's hash list and every child's verified size, refusing
 /// transfers over the file-count limit before any size is probed.
 async fn fetch_sizes(
     conn: &iroh::endpoint::Connection,
     hash: &iroh_blobs::Hash,
 ) -> Result<(iroh_blobs::hashseq::HashSeq, Vec<u64>)> {
-    let fetched = tokio::time::timeout(
-        METADATA_TIMEOUT,
+    let fetched = unless_stalled(
+        METADATA_STALL,
+        received_on(conn),
         get_hash_seq_and_sizes(conn, hash, MAX_HASH_SEQ_BYTES, None),
     )
-    .await
-    .map_err(|_| CoreError::Unreachable(STALLED.into()))?;
+    .await?;
     match fetched {
         Ok((hash_seq, sizes)) => {
             check_manifest(&sizes, MAX_FILES, MAX_META_BYTES)?;
@@ -371,6 +406,7 @@ impl Core {
             .root(ChunkRanges::all())
             .child(0, ChunkRanges::all())
             .build(hash);
+        let received = received_on(&conn);
         let mut stream = store.remote().execute_get(conn, request).stream();
         let fetch_names = async {
             while let Some(item) = stream.next().await {
@@ -387,9 +423,7 @@ impl Core {
             }
             Ok(())
         };
-        tokio::time::timeout(METADATA_TIMEOUT, fetch_names)
-            .await
-            .map_err(|_| CoreError::Unreachable(STALLED.into()))??;
+        unless_stalled(METADATA_STALL, received, fetch_names).await??;
 
         let collection = Collection::load(hash, store.as_ref())
             .await
@@ -1061,6 +1095,34 @@ fn u8_route(v: u8) -> Route {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_file_list_is_waited_for_and_a_silent_one_is_not() {
+        let limit = Duration::from_secs(45);
+        let received = std::cell::Cell::new(0);
+        // Twenty minutes, with something new every half minute.
+        let slow = async {
+            for _ in 0..40 {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                received.set(received.get() + 1);
+            }
+            "sizes"
+        };
+        let done = unless_stalled(limit, || received.get(), slow).await;
+        assert_eq!(done.unwrap(), "sizes");
+
+        // Something at first, then silence.
+        let started = tokio::time::Instant::now();
+        let silent = async {
+            tokio::time::sleep(Duration::from_secs(10)).await;
+            received.set(received.get() + 1);
+            std::future::pending::<()>().await
+        };
+        let ended = unless_stalled(limit, || received.get(), silent).await;
+        assert!(matches!(ended, Err(CoreError::Unreachable(m)) if m == STALLED));
+        let waited = started.elapsed();
+        assert!(waited >= limit && waited < limit * 2, "{waited:?}");
+    }
 
     #[test]
     fn manifest_within_limits_is_accepted() {
