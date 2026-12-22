@@ -88,17 +88,17 @@ pub(crate) fn io_reason(e: &io::Error) -> (ErrorCode, String) {
     }
 }
 
-/// The reason behind any error: its I/O cause in plain words if it has one,
-/// otherwise its own text.
-pub(crate) fn reason_of(e: &(dyn StdError + 'static)) -> String {
+/// The code and reason behind any error: its I/O cause in plain words if it has
+/// one, otherwise its own text.
+pub(crate) fn reason_of(e: &(dyn StdError + 'static)) -> (ErrorCode, String) {
     let mut cur = Some(e);
     while let Some(err) = cur {
         if let Some(io) = err.downcast_ref::<io::Error>() {
-            return io_reason(io).1;
+            return io_reason(io);
         }
         cur = err.source();
     }
-    plain_os_text(&e.to_string())
+    (ErrorCode::Other, plain_os_text(&e.to_string()))
 }
 
 #[cfg(windows)]

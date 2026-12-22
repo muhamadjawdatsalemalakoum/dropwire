@@ -601,7 +601,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
     let endpoint = core.inner.router.endpoint();
     let hf = ticket.hash_and_format();
     let hash = ticket.hash();
-    check_not_ours(&core, &ticket)?;
+    check_not_ours(core, ticket)?;
 
     // Connect to the provider (bounded, so an offline sender fails cleanly).
     let connecting = tokio::time::timeout(
@@ -905,7 +905,7 @@ async fn run_receive(run: &Run) -> anyhow::Result<Progress> {
     }
     if !failed.is_empty() {
         let message = export::describe_failures(&failed, attempted);
-        return Err(fail::Stopped::new(ErrorCode::Other, message).into());
+        return Err(fail::Stopped::new(export::failure_code(&failed), message).into());
     }
 
     let stats = TransferStats {
@@ -1031,7 +1031,13 @@ const CLOSED: &str = "Dropwire was closed before this finished.";
 /// should free the space, and a new receive of the same code starts over.
 async fn finish_stopped(run: &Run) -> Progress {
     let (core, id) = (&run.core, run.id);
-    let was = core.inner.catalog.lock().await.get(id).map(|rec| rec.status);
+    let was = core
+        .inner
+        .catalog
+        .lock()
+        .await
+        .get(id)
+        .map(|rec| rec.status);
     // One that is not in the history could not be resumed from a pause.
     let paused = run.control.paused.load(Ordering::SeqCst) && was.is_some();
     let closing = core.inner.closing.is_cancelled();

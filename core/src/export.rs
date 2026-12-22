@@ -20,7 +20,7 @@ use iroh_blobs::Hash;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::progress::RenamedFile;
+use crate::progress::{ErrorCode, RenamedFile};
 
 /// Characters Windows refuses in a file name. `:` would otherwise open an NTFS
 /// alternate data stream, or read as a drive prefix.
@@ -174,16 +174,51 @@ pub(crate) fn join_under(dest: &Path, segs: &[String]) -> Option<PathBuf> {
     out.starts_with(dest).then_some(out)
 }
 
+/// Why a file could not be saved, in words, with the code the app acts on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Unsaved {
+    pub code: ErrorCode,
+    pub why: String,
+}
+
+impl From<&str> for Unsaved {
+    fn from(why: &str) -> Self {
+        Self {
+            code: ErrorCode::Other,
+            why: why.into(),
+        }
+    }
+}
+
+impl From<&io::Error> for Unsaved {
+    fn from(e: &io::Error) -> Self {
+        let (code, why) = crate::fail::io_reason(e);
+        Self { code, why }
+    }
+}
+
+/// The code a receive ends with when `failed` could not be saved: the one they
+/// share, so the app can offer another folder when the disk is full.
+pub(crate) fn failure_code(failed: &[(String, Unsaved)]) -> ErrorCode {
+    let mut codes = failed.iter().map(|(_, f)| f.code);
+    let first = codes.next().unwrap_or_default();
+    if codes.all(|c| c == first) {
+        first
+    } else {
+        ErrorCode::Other
+    }
+}
+
 /// How many failed files a receive error names before summarising the rest.
 const FAILURES_NAMED: usize = 3;
 
 /// The message a receive ends with when some files could not be written:
 /// which ones (the first few, by the name they were sent with) and why.
-pub(crate) fn describe_failures(failed: &[(String, String)], attempted: usize) -> String {
+pub(crate) fn describe_failures(failed: &[(String, Unsaved)], attempted: usize) -> String {
     let mut list = failed
         .iter()
         .take(FAILURES_NAMED)
-        .map(|(name, why)| format!("{name} ({why})"))
+        .map(|(name, f)| format!("{name} ({})", f.why))
         .collect::<Vec<_>>()
         .join(", ");
     let more = failed.len().saturating_sub(FAILURES_NAMED);
@@ -262,7 +297,7 @@ pub(crate) struct Plan {
     pub files: Vec<Planned>,
     pub renamed: Vec<RenamedFile>,
     /// Files that could not be given any free name: (name as sent, reason).
-    pub failed: Vec<(String, String)>,
+    pub failed: Vec<(String, Unsaved)>,
 }
 
 impl Plan {
@@ -713,13 +748,13 @@ pub(crate) async fn save(
     note: &mut SaveNote,
     token: &CancellationToken,
     verify: bool,
-) -> Result<Saved, String> {
+) -> Result<Saved, Unsaved> {
     let mut target = join_under(dest, &file.segs).ok_or("the name is not safe to use")?;
     let parent = target
         .parent()
         .ok_or("the name is not safe to use")?
         .to_path_buf();
-    std::fs::create_dir_all(&parent).map_err(|e| crate::fail::io_reason(&e).1)?;
+    std::fs::create_dir_all(&parent).map_err(|e| Unsaved::from(&e))?;
 
     let leaf = file.segs.last().ok_or("the name is not safe to use")?;
     let temp = parent.join(format!(".dropwire-{transfer}-{}.part", file.index));
@@ -754,7 +789,7 @@ pub(crate) async fn save(
             }
             Err(e) => {
                 note.clear();
-                return Err(crate::fail::io_reason(&e).1);
+                return Err(Unsaved::from(&e));
             }
         }
     }
@@ -772,7 +807,10 @@ pub(crate) async fn save(
         })
         .finish();
     let copied = tokio::select! {
-        res = export => res.map_err(|e| crate::fail::reason_of(&e)),
+        res = export => res.map_err(|e| {
+            let (code, why) = crate::fail::reason_of(&e);
+            Unsaved { code, why }
+        }),
         _ = token.cancelled() => {
             cleanup(&temp, &target);
             remove_empty_folders(&target, dest);
@@ -794,8 +832,11 @@ pub(crate) async fn save(
     }
     if verify && !matches_hash(&temp, file.hash).await {
         cleanup(&temp, &target);
-        return Err("this device already had a copy that was edited after it was shared,              so it could not be verified"
-            .into());
+        return Err(
+            "this device already had a copy that was edited after it was shared, \
+             so it could not be verified"
+                .into(),
+        );
     }
 
     // Before the file appears under its real name, so it is never there unmarked.
@@ -813,7 +854,7 @@ pub(crate) async fn save(
             }
             Err(e) => {
                 cleanup(&temp, &target);
-                return Err(crate::fail::io_reason(&e).1);
+                return Err(Unsaved::from(&e));
             }
         }
     }
@@ -1043,20 +1084,32 @@ mod tests {
 
     #[test]
     fn failures_are_named_and_counted() {
-        let one = vec![("a.txt".to_string(), "denied".to_string())];
+        let one = vec![("a.txt".to_string(), Unsaved::from("denied"))];
         assert_eq!(describe_failures(&one, 1), "could not save a.txt (denied)");
         assert_eq!(
             describe_failures(&one, 4),
             "1 of 4 files could not be saved: a.txt (denied)"
         );
         let many: Vec<_> = (0..5)
-            .map(|i| (format!("f{i}"), "disk full".to_string()))
+            .map(|i| (format!("f{i}"), Unsaved::from("disk full")))
             .collect();
         assert_eq!(
             describe_failures(&many, 9),
             "5 of 9 files could not be saved: f0 (disk full), f1 (disk full), \
              f2 (disk full), and 2 more"
         );
+    }
+
+    #[test]
+    fn a_shared_cause_is_what_the_receive_ends_with() {
+        let file = |code| {
+            let why = String::new();
+            ("f".to_string(), Unsaved { code, why })
+        };
+        let (full, denied) = (ErrorCode::DiskFull, ErrorCode::PermissionDenied);
+        assert_eq!(failure_code(&[file(full), file(full)]), full);
+        assert_eq!(failure_code(&[file(full), file(denied)]), ErrorCode::Other);
+        assert_eq!(failure_code(&[]), ErrorCode::Other);
     }
 
     #[test]
