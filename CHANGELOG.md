@@ -45,6 +45,8 @@ together.
 
 ### Changed
 
+- Dropwire has its own logo again: two computers and the live wire between them, in the new colours. It
+  takes the place of the MA monogram in the app, the installers and the website.
 - Every screen, dialog and the tray panel were redrawn. One transfer is the subject of the screen, and
   every screen fits the smallest window without scrolling.
 - Text has at least 4.5:1 contrast in both themes, every action works from the keyboard, and reduced
@@ -72,6 +74,8 @@ together.
 - The list of a folder with tens of thousands of files failed to load on a slow connection.
 - Received data kept its size in the app's own storage after many small files.
 - Quitting in the middle of a save left a half-written file.
+- A malformed message in the network lookup could crash the app. The library that reads those messages
+  now refuses it. ([RUSTSEC-2026-0715](https://rustsec.org/advisories/RUSTSEC-2026-0715))
 
 The rest of the list is in [#106](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/106).
 
