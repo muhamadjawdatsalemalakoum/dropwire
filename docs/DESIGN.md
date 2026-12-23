@@ -112,5 +112,6 @@ Times and sizes are rounded the way you would say them: "4 min left", not "3:52 
 
 ## Brand
 
-The [MA identity rules](../branding/README.md) apply: the supplied monogram, Inter, the blue and cream
-palette, the amber period on display headings over blue, and the portrait in About only.
+Dropwire has [its own logo](../branding/README.md): two computers and the live wire between them, in one
+colour inside the app. Around it: Inter, the blue and cream palette, the amber period on display headings
+over blue, and the portrait in About only.

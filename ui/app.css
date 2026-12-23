@@ -140,7 +140,7 @@ a:hover{text-decoration:underline}
 .brand{width:fit-content; letter-spacing:-.055em; font-weight:610; font-size:22px; gap:16px}
 .brand>*{pointer-events:none}
 .brand span{border-left:1px solid var(--hairline); padding-left:16px; line-height:1}
-.ma{width:46px; height:auto; flex:none}
+.mark{width:46px; height:auto; flex:none}
 .nav{gap:clamp(27px,3vw,48px); grid-column:2}
 .nav .seg-btn{padding:10px 0; font-weight:530; position:relative; letter-spacing:-.02em; border-radius:4px}
 .nav .seg-btn:hover,.nav .seg-btn.is-active,.credit:hover{text-decoration:underline; text-underline-offset:6px}
@@ -559,7 +559,7 @@ kbd{display:inline-block; font:12px/1.7 var(--font-mono); padding:0 7px; border:
 /* ================================ tray panel ============================= */
 .tray-win{height:100vh; display:flex; flex-direction:column; overflow:hidden; background:var(--canvas); border:1px solid var(--hairline)}
 .tray-head{flex:none; display:flex; align-items:center; gap:4px; height:46px; padding:0 14px}
-.tray-head .ma{width:32px; margin-right:6px}
+.tray-head .mark{width:32px; margin-right:6px}
 .tray-name{font-size:17px; letter-spacing:-.055em; font-weight:610}
 .tray-drop{flex:1 0 auto; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; padding:22px}
 .tray-drop.dragover{outline:3px dashed var(--amber); outline-offset:-6px}
@@ -600,7 +600,7 @@ kbd{display:inline-block; font:12px/1.7 var(--font-mono); padding:0 7px; border:
   :root{--edge:4vw}
   .brand{font-size:19px; gap:10px}
   .brand span{padding-left:10px}
-  .ma{width:39px}
+  .mark{width:39px}
   .nav{gap:32px}
   .utilities{gap:6px}
   #open-settings{padding:8px 15px}

@@ -45,6 +45,8 @@ together.
 
 ### Changed
 
+- Dropwire has its own logo again: two computers and the live wire between them, in the new colours. It
+  takes the place of the MA monogram in the app, the installers and the website.
 - Every screen, dialog and the tray panel were redrawn. One transfer is the subject of the screen, and
   every screen fits the smallest window without scrolling.
 - Text has at least 4.5:1 contrast in both themes, every action works from the keyboard, and reduced

@@ -126,7 +126,7 @@ attestation, only when all of them are there. The Pages workflow, started by han
 
 ## Regenerating app icons
 
-The app icon uses the MA mark from akoum.me in `branding/icon.svg`.
+The app icon is Dropwire's logo in `branding/icon.svg`.
 Export it as a square RGBA PNG and run `cargo tauri icon path/to/icon.png`.
 The tray uses separate navy, blue, green and amber state icons.
 Inter ships with its SIL Open Font License in `ui/OFL.txt` and `www/OFL.txt`.
