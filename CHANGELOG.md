@@ -74,6 +74,8 @@ together.
 - The list of a folder with tens of thousands of files failed to load on a slow connection.
 - Received data kept its size in the app's own storage after many small files.
 - Quitting in the middle of a save left a half-written file.
+- A malformed message in the network lookup could crash the app. The library that reads those messages
+  now refuses it. ([RUSTSEC-2026-0715](https://rustsec.org/advisories/RUSTSEC-2026-0715))
 
 The rest of the list is in [#106](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/106).
 
