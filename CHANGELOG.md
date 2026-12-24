@@ -6,6 +6,19 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **No more boxes drawn around things.** Cards, devices, dialogs, lists and messages are filled shapes
+  without a border, and the lines under the title bar and above the footer are gone. By day the
+  background is a shade deeper, so white cards stand out from it. The website follows.
+  ([#121](https://github.com/muhamadjawdatsalemalakoum/dropwire/issues/121))
+- While you drag files over the window, the device you are about to drop them on turns amber.
+- A long list fades out at the edge of the window. It used to be cut off.
+
+### Fixed
+
+- In a Windows contrast theme, a switch that is on shows its knob, and the main buttons have an edge.
+
 ## [2.0.0] - 2026-12-23
 
 A new interface, and an engine that no longer gives up. A transfer now survives a lid that closes,

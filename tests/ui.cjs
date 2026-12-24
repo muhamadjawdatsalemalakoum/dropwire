@@ -128,6 +128,14 @@ const network = async (t, devices) => {
   await t.page.waitForFunction((n) => document.querySelectorAll('.device').length === n, devices.length);
 };
 
+/* In the page: what has an outline and is not something to press or type in. */
+function outlined() {
+  const mayHave = '.btn-ghost, .code-field, .text-area, .switch-track, .w-node, .w-head, .w-cross, input';
+  return [...new Set([...document.body.querySelectorAll('*')].filter((el) => {
+    const s = getComputedStyle(el);
+    return !el.matches(mayHave) && el.checkVisibility() && ['Top', 'Right', 'Bottom', 'Left'].some((side) => parseFloat(s[`border${side}Width`]));
+  }).map((el) => `${el.tagName} .${el.className}`))];
+}
 /* Every visible text against what is really behind it (WCAG 2.2 AA). */
 function lowContrast() {
   const parse = (c) => {
@@ -547,14 +555,17 @@ const tests = {
     await t.close();
   },
 
-  async 'dialogs: focus, window controls, messages, reading contrast'(browser) {
+  async 'dialogs: focus, window controls, messages, reading contrast, no borders'(browser) {
     const t = await open(browser);
     await network(t, [DEVICE]);
     await t.run(() => { stub.handlers.list_transfers = () => ['done', 'interrupted', 'error', 'cancelled'].map((status, i) => ({
       id: 'h' + i, direction: i % 2 ? 'receive' : 'send', name: 'Item ' + i, status, total_bytes: 9e6, transferred: 3e6, created_at: 1.7e9, ticket: 'blobz', dest: '/d', source: '/s' })); });
     for (const theme of ['dark', 'light']) {
       await t.run((name) => applyTheme(name), theme);
-      const check = async (where) => assert.deepEqual(await t.run(lowContrast), [], `${theme}: ${where}`);
+      const check = async (where) => {
+        assert.deepEqual(await t.run(lowContrast), [], `${theme}: ${where}`);
+        assert.deepEqual(await t.run(outlined), [], `${theme}: ${where}, no container has a border`);
+      };
       await t.click('#tab-send');
       await check('send');
       await t.click('#tab-receive');
@@ -608,6 +619,7 @@ const tests = {
       for (const theme of ['dark', 'light']) {
         await t.run((name) => applyTheme(name), theme);
         assert.deepEqual(await t.run(lowContrast), [], `${theme}: card after ${event?.kind || 'ready'}`);
+        assert.deepEqual(await t.run(outlined), [], `${theme}: card after ${event?.kind || 'ready'}, no border`);
       }
     }
     await t.close();
@@ -659,6 +671,7 @@ const tests = {
     for (const theme of ['dark', 'light']) {
       await t.run((name) => stub.events['ui-theme']({ payload: name }), theme);
       assert.deepEqual(await t.run(lowContrast), [], theme);
+      assert.deepEqual(await t.run(outlined), [], theme);
     }
     await t.paste('the message with blobcode in it');
     await t.page.waitForFunction(() => stub.broadcasts.length);
