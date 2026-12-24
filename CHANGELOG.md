@@ -6,6 +6,10 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-25
+
+A calmer look, and newer libraries underneath. It works with every earlier version.
+
 ### Changed
 
 - **No more boxes drawn around things.** Cards, devices, dialogs, lists and messages are filled shapes
@@ -18,6 +22,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - In a Windows contrast theme, a switch that is on shows its knob, and the main buttons have an edge.
+- On Windows, starting Dropwire twice in quick succession could leave a second copy running.
 
 ## [2.0.0] - 2026-12-23
 
@@ -462,7 +467,8 @@ turned up.
 - CI (engine tests on Linux + Windows) and a cross-platform release workflow
   (Windows, macOS, Linux) that publishes downloads automatically.
 
-[Unreleased]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/muhamadjawdatsalemalakoum/dropwire/compare/v0.3.0-beta.6...v1.0.0

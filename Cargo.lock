@@ -1631,7 +1631,7 @@ dependencies = [
 
 [[package]]
 name = "dropwire"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -3359,7 +3359,7 @@ dependencies = [
 
 [[package]]
 name = "irohcore"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "anyhow",
  "blake3",

@@ -117,8 +117,8 @@ and unsigned local installers build fine for testing.
 
 ```sh
 git fetch origin main
-git tag v2.0.0 origin/main
-git push origin v2.0.0
+git tag v2.1.0 origin/main
+git push origin v2.1.0
 ```
 
 The Release workflow builds every installer into a draft and publishes it, with checksums and a build
