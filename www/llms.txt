@@ -7,7 +7,7 @@ Dropwire is a free, open-source desktop app for Windows, macOS and Linux that se
 - Private: no account, no trackers, no analytics, nothing sent home
 - Peer-to-peer: devices find each other over the public Mainline DHT. When two networks do not allow a direct connection, n0's public relay (n0 makes iroh) passes on encrypted bytes it cannot read. The project runs no servers of its own
 - Open source: MIT OR Apache-2.0
-- Current version: 2.0.0, which works with every 1.x version
+- Current version: 2.1.0, which works with every 1.x version
 - Installers are not code-signed yet, so Windows and macOS warn on the first start. There is no phone app
 - [Dropwire 2.0 release notes](https://akoum.me/blog/dropwire-2)
 - [Screenshots, downloads and questions](https://akoum.me/products/dropwire)
