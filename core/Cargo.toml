@@ -50,7 +50,7 @@ blake3 = "1.8"
 redb = "4.1"
 # Nearby-device discovery (mDNS/DNS-SD). Runtime-threaded (no async runtime
 # coupling), pure Rust, works on Windows/macOS/Linux.
-mdns-sd = "0.21"
+mdns-sd = "0.23"
 # OS hostname → default device display name.
 hostname = "0.4"
 
