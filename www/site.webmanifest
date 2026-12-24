@@ -5,8 +5,8 @@
   "start_url": "/dropwire/",
   "scope": "/dropwire/",
   "display": "standalone",
-  "background_color": "#f8faff",
-  "theme_color": "#f8faff",
+  "background_color": "#eef3fb",
+  "theme_color": "#eef3fb",
   "icons": [
     {
       "src": "favicon.svg",

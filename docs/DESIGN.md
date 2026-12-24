@@ -39,8 +39,8 @@ and one blue. `Auto` follows the system.
 
 | Token | Day | Night | For |
 | --- | --- | --- | --- |
-| `--canvas` | `#f8faff` | `#07162c` | Behind everything |
-| `--surface`, `-2`, `-3` | `#fff`, `#eff4fc`, `#dee7f4` | `#112342`, `#182e4e`, `#263c5e` | Cards, then what sits on them, then what is pressed or off |
+| `--canvas` | `#eef3fb` | `#07162c` | Behind everything |
+| `--surface`, `-2`, `-3` | `#fff`, `#eff4fc`, `#dee7f4` | `#112342`, `#1a3153`, `#263c5e` | Cards, then what sits on them, then what is pressed or off |
 | `--text`, `-muted`, `-faint` | `#0a2042`, `#465976`, `#536681` | `#fffdf4`, `#c0cee2`, `#a6b8d1` | What it says, what explains it, what can wait |
 | `--accent` | `#145abc` | `#8ccaff` | Something live, and focus |
 | `--success`, `--warning`, `--error` | `#086648`, `#885100`, `#ad2547` | `#82e1be`, `#ffcc74`, `#ff9da9` | Arrived, needs attention, failed. Never decoration, never without words |
@@ -58,9 +58,17 @@ Inter, bundled, one variable font. Numbers that change use tabular figures so th
 
 ## Shape and space
 
-Cards have 20 px corners, fields 14, buttons and pills are round. One hairline separates, and shadows
-are for what floats above the window (dialogs, messages). The window is 1280 by 840 and works down to
-920 by 640, where every screen still fits without scrolling. Only lists scroll.
+**No container has a border.** A card is a filled shape, one step away from what it lies on. Rows are
+kept apart by space, and a list that goes on fades out where it ends. An outline means you can press
+it or type in it: fields, switches and secondary buttons have one, nothing else does. The tests look
+for borders on every screen.
+
+Cards have 20 px corners, fields 14, buttons and pills are round. Shadows are for what floats above
+the window (dialogs, messages). The window is 1280 by 840 and works down to 920 by 640, where every
+screen still fits without scrolling. Only lists scroll.
+
+While you drag, the place you are about to drop on lights up: the window goes darker, a device turns
+amber.
 
 ## The window
 
@@ -107,7 +115,8 @@ Times and sizes are rounded the way you would say them: "4 min left", not "3:52 
 - The wire is a `progressbar` that says its percentage and speed in words. Status changes are
   announced once, politely.
 - With reduced motion, everything appears in its final place. Turning it on takes effect at once.
-- Forced colours (Windows contrast themes) keep every border, state and focus ring.
+- Forced colours (Windows contrast themes) drop every fill, so there containers do get an outline, and
+  every state and focus ring stays.
 - Pairing codes and names are never shortened where they are there to be compared.
 
 ## Brand
