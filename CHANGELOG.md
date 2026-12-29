@@ -6,6 +6,12 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **A launch animation.** Dropwire opens with a short animation and a sound. Any key or click skips it, a
+  request from a device nearby ends it at once, and it never plays at login or when you open Dropwire to
+  send a file. Turn it off in Settings, under Appearance. With reduced motion it stays off.
+
 ## [2.1.0] - 2026-12-25
 
 A calmer look, and newer libraries underneath. It works with every earlier version.

@@ -66,6 +66,8 @@ pub struct Settings {
     pub start_at_login: bool,
     /// Closing the window to the tray has been explained once.
     pub tray_hint_shown: bool,
+    /// Play the launch animation, with its sound, when someone opens the app.
+    pub launch_ident: bool,
 }
 
 impl Default for Settings {
@@ -81,6 +83,7 @@ impl Default for Settings {
             tray_on_close: true,
             start_at_login: false,
             tray_hint_shown: false,
+            launch_ident: true,
         }
     }
 }

@@ -32,6 +32,8 @@ The names under its ends say who sends and who receives, so nobody has to work o
 5. **Nothing moves without a reason.** Motion shows what changed, and is over in under half a second.
    An idle window does no work at all, and a test keeps it that way.
 
+There is one exception to the last rule: [opening the app](#opening).
+
 ## Colour
 
 The palette is [akoum.me](https://akoum.me)'s: Ink on a pale canvas by day, Cream on navy by night,
@@ -77,6 +79,18 @@ Send, Receive, Activity and About are tabs: arrow keys move between them, and Ac
 transfers are running. The whole window takes a drop, whatever is on it.
 
 ![Receive, before anything is pasted](../www/screenshots/app-receive.webp)
+
+### Opening
+
+Opening Dropwire is a moment of its own, with a short animation and a sound. It is the only thing here
+that is there for its own sake, so it asks for nothing:
+
+- **Once, for someone who opens the app.** Not when the window comes back from the tray, not at login, and
+  not when Dropwire was opened to send a file.
+- **Never on top of a wait.** The app starts under it. After a slow start it is left out.
+- **Gone when you want it gone.** Any key or click ends it, and so does a request from a device nearby or a
+  file held over the window. The window buttons stay in reach.
+- **Off** with reduced motion, and with a switch in Settings.
 
 **A transfer card** reads top to bottom: what it is and who with, how far it is and how long it will
 take, the wire, and the code while it is still needed. The same card shows sending and receiving, and

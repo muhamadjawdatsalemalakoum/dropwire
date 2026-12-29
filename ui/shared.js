@@ -94,6 +94,7 @@ const knownOs = (os) => {
 };
 
 /* ============================ theme and motion =========================== */
+const EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
 const lightScheme = matchMedia('(prefers-color-scheme: light)');
 const resolveTheme = (mode) => (mode === 'light' || mode === 'dark' ? mode : lightScheme.matches ? 'light' : 'dark');
 // Asked each time, so turning motion off in the system takes effect at once.

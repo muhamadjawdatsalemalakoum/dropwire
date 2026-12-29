@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="app.css" />
 </head>
 <body>
+  <!-- The launch animation. It covers the first frame, and ident.js takes it away. -->
+  <div id="ident" class="ident" aria-hidden="true"></div>
   <div class="win">
     <!-- ===================== TITLE BAR (frameless chrome) ===================== -->
     <div class="titlebar on-blue" data-tauri-drag-region>
@@ -444,6 +446,14 @@
             </span>
           </span>
         </div>
+        <div class="set-row">
+          <span class="set-k"><span class="set-t">Launch animation</span><span class="set-d">Plays once when you open Dropwire, with sound. Any key skips it</span></span>
+          <span class="set-v">
+            <button class="switch" id="ident-toggle" type="button" role="switch" aria-checked="true" aria-label="Launch animation">
+              <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+            </button>
+          </span>
+        </div>
 
         <p class="label section">Keyboard</p>
         <dl class="keys" id="shortcuts"></dl>
@@ -591,6 +601,8 @@
   </template>
 
   <script src="shared.js"></script>
+  <script src="ident-art.js"></script>
+  <script src="ident.js"></script>
   <script src="wire.js"></script>
   <script src="app.js"></script>
 </body>

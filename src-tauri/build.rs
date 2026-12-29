@@ -39,6 +39,7 @@ const COMMANDS: &[&str] = &[
     "reconnect_now",
     "space_for",
     "take_opened_with",
+    "take_launch",
     "send_control",
     "cancel_transfer",
     "reveal_path",

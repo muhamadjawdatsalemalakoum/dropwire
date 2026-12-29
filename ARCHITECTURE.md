@@ -162,6 +162,7 @@ declaration and the grants, so a command cannot be added to one and forgotten in
 | [`index.html`](ui/index.html), [`app.js`](ui/app.js) | The window: Send, Receive, Activity, About, and the dialogs |
 | [`tray.html`](ui/tray.html), [`tray.js`](ui/tray.js) | The tray panel |
 | [`wire.js`](ui/wire.js) | The wire: a transfer's progress, speed and state in one drawing |
+| [`ident.js`](ui/ident.js), [`ident-art.js`](ui/ident-art.js) | The launch animation: when it plays and what ends it, and what it looks and sounds like |
 | [`shared.js`](ui/shared.js) | What both windows need: sizes, times, themes, talking to the shell |
 | [`app.css`](ui/app.css) | One stylesheet, both themes |
 

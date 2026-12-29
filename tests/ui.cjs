@@ -16,8 +16,8 @@ const read = (name) => readFileSync(path.join(ROOT, name), 'utf8');
 const VERSION = JSON.parse(read('src-tauri/tauri.conf.json')).version;
 
 /* What the interface asks of the shell. Handlers can be replaced per test. */
-function mockBridge({ onboarded, version }) {
-  const prefs = { onboarded, deviceName: 'Studio Mac', nearbyOn: true, trusted: [], theme: 'dark', trayOnClose: true };
+function mockBridge({ onboarded, version, launch }) {
+  const prefs = { onboarded, deviceName: 'Studio Mac', nearbyOn: true, trusted: [], theme: 'dark', trayOnClose: true, launchIdent: true };
   const events = {}, calls = [], sends = {}, receives = {};
   let sent = 0;
   const stream = (map, id, onEvent) => { map[id] = (m) => onEvent.onmessage({ id, ...m }); return id; };
@@ -34,6 +34,8 @@ function mockBridge({ onboarded, version }) {
     nearby_list: () => [],
     list_transfers: () => [],
     take_opened_with: () => [],
+    // A launch waits for the test to say go, so a slow machine cannot miss it.
+    take_launch: () => launch && new Promise((go) => { stub.launch = go; }),
     paste_files: () => [],
     pick_paths: () => ['/Music/song.wav'],
     pick_dest_dir: () => '/media/drive',
@@ -52,7 +54,11 @@ function mockBridge({ onboarded, version }) {
     pause_transfer: ({ id }) => receives[id]({ kind: 'paused' }),
     nearby_offer: ({ onUpdate }) => { window.stub.answer = (m) => onUpdate.onmessage(m); return 'offer'; },
   };
-  window.stub = { prefs, events, calls, handlers, sends, receives, broadcasts: [], clipboard: '' };
+  window.stub = { prefs, events, calls, handlers, sends, receives, broadcasts: [], clipboard: '', sounding: 0 };
+  if (window.AudioContext) window.AudioContext = class extends AudioContext {
+    constructor() { super(); stub.sounding++; }
+    close() { stub.sounding--; return super.close(); }
+  };
   stub.called = (cmd) => calls.filter(([c]) => c === cmd).map(([, args]) => args);
   Object.defineProperty(navigator, 'clipboard', { value: {
     writeText: async (text) => { stub.clipboard = text; }, readText: async () => stub.clipboard,
@@ -67,14 +73,14 @@ function mockBridge({ onboarded, version }) {
 }
 
 /** A window with helpers, closed and checked for script errors afterwards. */
-async function open(browser, { file = 'index.html', size = [920, 640], onboarded = true, reducedMotion = 'reduce' } = {}) {
+async function open(browser, { file = 'index.html', size = [920, 640], onboarded = true, launch = false, reducedMotion = launch ? 'no-preference' : 'reduce' } = {}) {
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, reducedMotion });
   page.setDefaultTimeout(4000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // The shell allows nothing inline. Neither does this.
   page.on('console', (m) => { if (/Content Security Policy/.test(m.text())) errors.push(m.text()); });
-  await page.addInitScript(mockBridge, { onboarded, version: VERSION });
+  await page.addInitScript(mockBridge, { onboarded, version: VERSION, launch });
   await page.route('**/*', (route) => {
     const name = path.basename(new URL(route.request().url()).pathname);
     return route.fulfill({ path: path.join(ROOT, 'ui', name),
@@ -214,6 +220,108 @@ const tests = {
     await t.page.keyboard.press('Control+2');
     await t.fits('#recv-start');
     assert.equal(await t.page.textContent('#page-title'), 'Receive');
+    await t.close();
+  },
+
+  async 'opening: the launch animation never stands in the way'(browser) {
+    /** Dropwire just opened, with the animation on screen for as long as it may. */
+    const launch = async (options) => {
+      const t = await open(browser, { launch: true, ...options });
+      await t.page.waitForFunction(() => stub.launch);
+      await t.run(() => { identArt.ms = 60000; stub.launch(true); });
+      await t.visible('#ident svg');
+      return t;
+    };
+    const quiet = async (t) => {
+      await t.page.waitForFunction(() => !document.getElementById('ident') && !stub.sounding);
+      assert.equal(await t.run(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0);
+    };
+
+    // By itself: the app starts under it, and it leaves nothing behind.
+    let t = await open(browser, { launch: true });
+    await t.page.waitForFunction(() => stub.launch);
+    await t.run(() => { identArt.ms = 700; stub.launch(true); });
+    await t.visible('#ident svg');
+    await t.page.waitForFunction(() => stub.called('nearby_start').length === 1);
+    assert.equal(await t.count('#ident'), 1, 'nearby devices are found while it plays');
+    await quiet(t);
+    await t.close();
+
+    // It ends even when the picture says it takes a minute.
+    t = await launch();
+    await t.page.waitForFunction(() => !document.getElementById('ident'), null, { timeout: 7000 });
+    await quiet(t);
+    await t.close();
+
+    // The key that skips it does not press the button underneath, however long
+    // it is held. The next one does.
+    t = await launch({ onboarded: false });
+    await t.visible('#onboard-start');
+    await t.page.keyboard.down('Enter');
+    await t.page.keyboard.down('Enter');
+    await quiet(t);
+    await t.page.keyboard.up('Enter');
+    await t.visible('#onboard-start');
+    await t.page.keyboard.press('Enter');
+    await t.visible('#onboard-finish');
+    await t.close();
+
+    // A click skips it too, and a shortcut does its own work at the same time.
+    t = await launch();
+    const button = await t.page.locator('#pick-file').boundingBox();
+    await t.page.mouse.click(button.x + 20, button.y + 20);
+    await quiet(t);
+    assert.equal((await t.calls('pick_paths')).length, 0);
+    await t.close();
+    t = await launch();
+    await t.page.keyboard.press('Control+2');
+    await t.visible('#recv-code-input');
+    await quiet(t);
+    await t.close();
+
+    // The window can be closed while it plays.
+    t = await launch();
+    assert(await t.run(() => {
+      const b = $('#win-close').getBoundingClientRect();
+      return $('#win-close').contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+    }), 'the close button is above it');
+    // Someone who wants to send a file comes first: gone in the same moment.
+    assert.equal(await t.run(() => {
+      stub.events['nearby-offer']({ payload: { offerId: 'o', fromEndpointId: 'z', deviceName: 'Z', ticket: 'blobz', fileCount: 1, totalBytes: 9 } });
+      return !!document.getElementById('ident');
+    }), false);
+    await t.visible('#nearby-offer-modal');
+    assert.equal(await t.focused(), 'offer-decline');
+    await t.close();
+
+    // So do files: handed over, or held over the window.
+    t = await launch();
+    await t.run(() => { stub.handlers.take_opened_with = () => ['/Music/song.wav']; stub.events['opened-with']({}); });
+    await t.visible('.xfer');
+    await quiet(t);
+    await t.close();
+    t = await launch();
+    await t.run(() => onDrag({ type: 'enter', position: { x: 10, y: 10 } }));
+    assert.equal(await t.count('#ident'), 0);
+    await t.close();
+
+    // Motion turned off while it plays, motion off from the start, and a shell
+    // that says no: straight to the window.
+    t = await launch();
+    await t.page.emulateMedia({ reducedMotion: 'reduce' });
+    await quiet(t);
+    await t.close();
+    t = await open(browser);
+    assert.equal(await t.count('#ident'), 0);
+    assert.equal((await t.calls('take_launch')).length, 0);
+    await t.click('#open-settings');
+    await t.click('#ident-toggle');
+    assert.deepEqual((await t.calls('set_pref')).pop(), { key: 'launchIdent', value: false });
+    assert.equal(await t.page.getAttribute('#ident-toggle', 'aria-checked'), 'false');
+    await t.close();
+    t = await open(browser, { reducedMotion: 'no-preference' });
+    await t.page.waitForFunction(() => !document.getElementById('ident'));
+    assert.equal(await t.run(() => stub.sounding), 0);
     await t.close();
   },
 

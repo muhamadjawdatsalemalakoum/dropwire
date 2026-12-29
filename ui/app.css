@@ -2,7 +2,7 @@
    Everything is local. Both the window and the tray panel use this file.
 
    Order: tokens, base, controls, frame, send, transfer card, the wire, nearby,
-   receive, activity, about, dialogs, settings, setup, drop, messages, tray,
+   receive, activity, about, dialogs, settings, setup, launch, drop, messages, tray,
    motion, small windows. */
 @font-face {
   font-family:Inter;
@@ -526,6 +526,15 @@ kbd{display:inline-block; font:12px/1.7 var(--font-mono); padding:0 8px; border-
 .onboard-fp{margin:2px 0 10px; font-size:13px; line-height:1.6}
 .onboard-fp code{display:block; font-size:15px}
 .onboard-actions{display:flex; margin-top:12px; justify-content:space-between; align-items:center}
+
+/* ============================ launch animation ===========================
+   Over everything but the window buttons. ident.js takes it out of the page.
+   ------------------------------------------------------------------------ */
+.ident{position:fixed; inset:0; z-index:60; display:grid; place-items:center; background:var(--canvas); color:var(--accent)}
+.ident.leaving{pointer-events:none}
+.ident:not(.leaving) ~ .win .tb-controls{color:var(--text)}
+.ident-mark{width:min(24vw,280px); overflow:visible}
+.ident-mark circle{transform-box:fill-box; transform-origin:center}
 
 /* ========================= files over the window ========================= */
 .drop-overlay{position:fixed; inset:0; z-index:80; display:flex; gap:14px; padding:14px; animation:fadeIn var(--dur-1) ease-out}

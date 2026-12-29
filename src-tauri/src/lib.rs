@@ -165,6 +165,10 @@ fn set_pref(
             set_start_at_login(&app, v)?;
             state.settings.update(|s| s.start_at_login = v)
         }
+        "launchIdent" => {
+            let v = as_bool()?;
+            state.settings.update(|s| s.launch_ident = v)
+        }
         "theme" => {
             let v = as_str()?;
             state.settings.update(|s| s.theme = v)
@@ -1358,6 +1362,28 @@ fn take_opened_with() -> Vec<String> {
     std::mem::take(&mut *OPENED_WITH.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
+/// When this process started, and whether the window may play the launch
+/// animation. The window asks once (see `take_launch`), so reopening it from
+/// the tray or reloading the page never plays it again.
+static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+static PLAY_IDENT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A start that took this long was wait enough: go straight to the window.
+const IDENT_PATIENCE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// The launch animation is for someone opening Dropwire themselves. Opened
+/// with files, it is there to send them, and a login launch is nobody asking.
+fn may_play_ident(wanted: bool, login_launch: bool, opened_with_files: bool) -> bool {
+    wanted && !login_launch && !opened_with_files
+}
+
+/// Whether to play the launch animation now. True at most once per run.
+#[tauri::command]
+fn take_launch() -> bool {
+    PLAY_IDENT.swap(false, std::sync::atomic::Ordering::Relaxed)
+        && STARTED.get().is_some_and(|t| t.elapsed() < IDENT_PATIENCE)
+}
+
 /// Build the tray icon and its menu.
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
@@ -1421,6 +1447,7 @@ fn shutdown_engine(app: &AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let _ = STARTED.set(std::time::Instant::now());
     install_panic_logger();
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
@@ -1533,9 +1560,11 @@ pub fn run() {
                 activity: Arc::new(activity::Activity::new()),
                 data_dir,
             });
-            if let Ok(cwd) = std::env::current_dir() {
-                open_with(app.handle(), files_in_args(std::env::args().skip(1), &cwd));
-            }
+            let files = std::env::current_dir()
+                .map(|cwd| files_in_args(std::env::args().skip(1), &cwd))
+                .unwrap_or_default();
+            let opened_with_files = !files.is_empty();
+            open_with(app.handle(), files);
 
             // A missing tray is not worth refusing to start over, but without
             // one, closing the window must quit rather than hide it for good.
@@ -1551,6 +1580,10 @@ pub fn run() {
             let start_in_tray = login_launch
                 && prefs.onboarded
                 && TRAY_READY.load(std::sync::atomic::Ordering::Relaxed);
+            PLAY_IDENT.store(
+                may_play_ident(prefs.launch_ident, login_launch, opened_with_files),
+                std::sync::atomic::Ordering::Relaxed,
+            );
             if let Some(w) = app.get_webview_window("main") {
                 keep_title_bar_on_screen(&w);
                 if !start_in_tray {
@@ -1628,6 +1661,7 @@ pub fn run() {
             reconnect_now,
             space_for,
             take_opened_with,
+            take_launch,
             send_control,
             cancel_transfer,
             reveal_path,
@@ -1833,6 +1867,23 @@ mod tests {
             ]
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Only someone opening the app gets the launch animation, and the window
+    /// gets a yes once at most.
+    #[test]
+    fn the_launch_animation_is_for_a_plain_open_and_plays_once() {
+        assert!(may_play_ident(true, false, false));
+        assert!(!may_play_ident(false, false, false), "turned off");
+        assert!(!may_play_ident(true, true, false), "started at login");
+        assert!(!may_play_ident(true, false, true), "opened to send a file");
+
+        use std::sync::atomic::Ordering;
+        assert!(!take_launch(), "nothing was started");
+        let _ = STARTED.set(std::time::Instant::now());
+        PLAY_IDENT.store(true, Ordering::Relaxed);
+        assert!(take_launch());
+        assert!(!take_launch(), "asked again, by a reload for example");
     }
 
     #[test]

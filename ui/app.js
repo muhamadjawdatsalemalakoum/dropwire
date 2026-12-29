@@ -10,7 +10,6 @@
  * nearby, setup, start.
  */
 
-const EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
 const PRODUCT_PAGE = 'https://akoum.me/products/dropwire';
 const PAGE_SIZE = 100;
 
@@ -115,6 +114,7 @@ const anyModalOpen = () => sheets.length > 0 || setupOpen();
 const topSheet = () => sheets[sheets.length - 1] || null;
 function openSheet(el, { focus, dismiss }) {
   if (sheets.some((s) => s.el === el)) return;
+  ident.end(true);
   sheets.push({ el, dismiss, back: document.activeElement });
   el.classList.remove('hidden');
   syncSheets();
@@ -182,6 +182,7 @@ async function windowIsAway() {
   } catch (_) { return false; }
 }
 function toast({ title, sub, kind, action }) {
+  ident.end(true);
   const el = fromTemplate('tpl-toast');
   if (kind) el.classList.add(kind);
   el.querySelector('.js-title').textContent = title;
@@ -280,7 +281,7 @@ window.addEventListener('online', () => {
    ------------------------------------------------------------------------ */
 let PREFS = {
   onboarded: false, deviceName: null, destDir: null, nearbyOn: true, theme: 'auto',
-  trusted: [], skipCodeForTrusted: false, trayOnClose: true, startAtLogin: false,
+  trusted: [], skipCodeForTrusted: false, trayOnClose: true, startAtLogin: false, launchIdent: true,
 };
 async function loadPrefs() {
   try { PREFS = await invoke('get_settings'); } catch (_) {}
@@ -344,7 +345,8 @@ function renderTrusted() {
     return row;
   }));
 }
-const SWITCHES = [['#skip-code-toggle', 'skipCodeForTrusted'], ['#tray-close-toggle', 'trayOnClose'], ['#start-login-toggle', 'startAtLogin']];
+const SWITCHES = [['#skip-code-toggle', 'skipCodeForTrusted'], ['#tray-close-toggle', 'trayOnClose'], ['#start-login-toggle', 'startAtLogin'],
+  ['#ident-toggle', 'launchIdent']];
 function syncSwitches() {
   SWITCHES.forEach(([sel, key]) => $(sel).setAttribute('aria-checked', String(!!PREFS[key])));
 }
@@ -876,6 +878,7 @@ class Send extends Transfer {
 function startSend(input, device) {
   const paths = (Array.isArray(input) ? input : [input]).filter((p) => typeof p === 'string' && p);
   if (!paths.length) return null;
+  ident.end(true);
   showPanel('send');
   const send = new Send(paths, device);
   send.begin();
@@ -1541,6 +1544,7 @@ document.addEventListener('paste', async (e) => {
 /* ============================= DROP ANYWHERE ============================= */
 let dropTarget = null;
 function openDropOverlay() {
+  ident.end(true);
   const devices = [...nearby.devices.values()].filter((d) => !asks.has(d.endpointId)).slice(0, 6);
   $('#drop-devices').hidden = !devices.length;
   $('#drop-device-list').replaceChildren(...devices.map((d) => {
