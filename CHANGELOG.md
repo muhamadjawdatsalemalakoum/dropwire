@@ -12,6 +12,12 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
   request from a device nearby ends it at once, and it never plays at login or when you open Dropwire to
   send a file. Turn it off in Settings, under Appearance. With reduced motion it stays off.
 
+### Security
+
+- On Linux, one malformed message could cut Dropwire off from the desktop's message bus, which it uses for
+  notifications. The library behind it is updated
+  ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)).
+
 ## [2.1.0] - 2026-12-25
 
 A calmer look, and newer libraries underneath. It works with every earlier version.
