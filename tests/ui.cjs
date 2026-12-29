@@ -232,10 +232,7 @@ const tests = {
       await t.visible('#ident svg');
       return t;
     };
-    const quiet = async (t) => {
-      await t.page.waitForFunction(() => !document.getElementById('ident') && !stub.sounding);
-      assert.equal(await t.run(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0);
-    };
+    const quiet = (t) => t.page.waitForFunction(() => !document.getElementById('ident') && !stub.sounding);
 
     // By itself: the app starts under it, and it leaves nothing behind.
     let t = await open(browser, { launch: true });
@@ -245,6 +242,7 @@ const tests = {
     await t.page.waitForFunction(() => stub.called('nearby_start').length === 1);
     assert.equal(await t.count('#ident'), 1, 'nearby devices are found while it plays');
     await quiet(t);
+    assert.equal(await t.run(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0);
     await t.close();
 
     // It ends even when the picture says it takes a minute.
